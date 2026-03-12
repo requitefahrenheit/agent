@@ -1,0 +1,26 @@
+# Research Result
+
+**Goal:** Survey the current state of knowledge on Davenport constants, η constants, and related zero-sum invariants for finite abelian groups. Identify an open question or gap where you believe you can make progress. Formulate a precise conjecture and attempt to prove it.
+**Arch:** claude
+**Turns:** 5
+**Cost:** $11.7820
+
+## Log
+
+
+[Turn 1] Turn 1: Worker surveyed literature, identified conjecture η(Cₚ³) = 7p−6, verified lower bound construction for p=3. Then made key algebraic insight (2g+h=0 ⟹ g=h in Z₃) reducing the problem to finding max antipodal-free 3-sum-free sets. Backtracking search found supports of size 8 (not 7), giving η(C₃³) ≥ 17, which **disproves** the conjecture η(Cₚ³) = 7p−6 = 15 for p=3. The {0,1}³ construction (size 7) is not optimal. This is a Lakatos moment: the conjecture is wrong for the smallest case. Next step: determine exact η(C₃³) and find the correct general formula. Approaches tried: 1 (direct computation). No proof failures yet — the finding is a counterexample to the conjecture.
+[Turn 2] Turn 1: Worker surveyed literature, identified conjecture η(Cₚ³) = 7p−6, verified lower bound for p=3. Backtracking found supports of size 8, giving η(C₃³) ≥ 17 > 15, disproving the conjecture.
+
+Turn 2: Worker pinned down η(C₃³) = 17 exactly (no size-9 support exists). Discovered and proved the clean identity η(C₃ⁿ) = 2·c₃(n) − 1 where c₃(n) is the maximum cap size in AG(n,3). Proof is complete and elegant via two lemmas (Multiplicity Reduction and Cap Correspondence). Verified numerically for n=1,2,3. This is a genuine new result (or at minimum a clean re-derivation connecting two major areas). The worker is now moving to numerical verification and likely generalization to p>3. 1 approach tried (direct computation + cap connection), 0 failures. No Lakatos threshold concern.
+[Turn 3] Turn 1: Surveyed literature, disproved η(Cₚ³) = 7p−6 for p=3 via computation (support size 8 > 7).
+
+Turn 2: Proved η(C₃ⁿ) = 2·c₃(n) − 1 with complete rigorous proof via Multiplicity Reduction and Cap Correspondence lemmas. Verified for n=1,2,3.
+
+Turn 3: Worker is now investigating generalization to p>3, starting with p=5 computations. This is the natural next step — the p=3 case exploited 2g=−g which fails for p≥5, so the combinatorics will be genuinely different. Progress is real and directed. 1 completed theorem, now exploring generalization.
+[Turn 4] Turn 1: Disproved η(Cₚ³) = 7p−6 for p=3 via computation.
+
+Turn 2: Proved η(C₃ⁿ) = 2·c₃(n) − 1 with complete proof.
+
+Turn 3: Began generalization to p>3.
+
+Turn 4: Verified binary construction gives valid lower bound (2ⁿ−1)(p−1)+1 for all p with clean proof (coordinate-wise argument). For p=5, confirmed 3-element supports with mult 4 achieve length 12 = η(C₅²)−1. Started analyzing multiplicity constraints for p=5: if mult(g)≥2 then 3g∉supp; if mult(g)≥3 then 2g∉supp. This is substantive structural analysis. The p>3 generalization is genuinely harder — the multiplicity-support interaction creates a weighted optimization problem beyond pure cap sets. Worker should next either compute η(C₅³) to get data, or formalize the p>3 constraint structure into a clean combinatorial problem.

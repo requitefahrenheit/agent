@@ -1,0 +1,26 @@
+# Research Briefing
+
+**Goal:** Survey the current state of knowledge on Davenport constants, η constants, and related zero-sum invariants for finite abelian groups. Identify an open question or gap where you believe you can make progress. Formulate a precise conjecture and attempt to prove it.
+
+---
+
+### Round 1  (02:38)
+
+**Plain-Language Summary:**
+
+The worker is investigating zero-sum invariants—properties of finite abelian groups that measure how large a subset can be before it's forced to contain elements that sum to zero. This is a classical area in additive combinatorics with deep connections to the Davenport constant (the threshold where every sequence contains a zero-sum subsequence). The worker has done a sensible literature review identifying key results (Gao's theorem, known formulas for cyclic groups), then pivoted to computing a specific conjecture: that η(C_p^3) = 7p − 6 for prime p. They're using a computational approach to verify this on small cases (p=3), identifying "cap sets" (subsets with no three elements summing to zero) paired with the constraint that for each element v, at most one of {v, −v} can appear. The code correctly enumerated the 13 pairs in Z_3^3 and started brute-force search. This is methodologically sound—verify a conjecture on small cases before attempting proof. However, the computation is incomplete (the `has_zero_sum_triple` function cuts off mid-definition), so we don't yet know what the actual max cap-set size is or whether it matches the conjecture.
+
+**Vibe check: (yellow)** — Solid groundwork and good intuition, but the computation stalled before yielding the key result. Need to complete the cap-set search and then compare against 7p − 6 = 15 for p = 3. If the numbers match, that's real progress; if not, the conjecture needs revision or the approach needs rethinking.
+
+**Cost so far: $3.33** | Tokens: 102,428 in / 23,902 out
+
+### Round 2  (02:44)
+
+**Summary of Turn 2:**
+
+The worker systematically searched the literature on Davenport and η constants, then pivoted to direct computation and made a significant discovery: the conjecture η(C_p³) = 7p − 6 is false. By constructing an 8-element cap set with pair constraint in Z_3³ (larger than the naive 7-element {0,1}³ construction), the worker proved η(C_3³) ≥ 17, not 15. This led to identifying an emerging pattern: η(C_3^r) = 2·cap(AG(r,3)) − 1, where cap is the affine geometry cap set bound, verified for r = 1, 2, 3. The worker is now pivoting from disproving an old conjecture toward formulating and testing a new one grounded in cap set geometry, which is a more tractable and geometrically coherent angle of attack.
+
+**Vibe: 🟢 Green** — Real progress. The worker broke the seed conjecture, found a concrete computational error in published expectations, identified a cleaner geometric pattern, and has a new hypothesis with evidence. This is exactly what exploratory mathematics should look like.
+
+**Cost so far: $5.94** | Tokens: 172,258 in / 44,683 out
+

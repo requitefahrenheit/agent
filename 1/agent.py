@@ -1,0 +1,1181 @@
+#!/usr/bin/env python3
+"""
+math-agent -- Autonomous research agent with dual backend support.
+
+Supports two architectures:
+  --arch claude  : Anthropic Claude API with native compaction (compact_20260112)
+  --arch gpt     : OpenAI Responses API with previous_response_id + /responses/compact
+  --arch gemini  : Google Gemini API with chat sessions + explicit context caching
+
+Both architectures use the same worker/evaluator/narrator prompt design.
+Context management is handled natively by each platform -- no custom Thread C.
+
+Usage:
+  python math-agent.py --prove goal.txt --seed seed.md
+  python math-agent.py --prove goal.txt --seed seed.md --arch gpt
+  python math-agent.py --prove goal.txt --seed seed.md --arch all --budget 15
+  python math-agent.py --resume claude-001
+
+Session auto-saves after every turn pair. Ctrl-C and --resume later.
+"""
+
+import sys
+import os
+import json
+import argparse
+import subprocess
+import tempfile
+import textwrap
+import signal
+from datetime import datetime
+from abc import ABC, abstractmethod
+
+# ---------------------------------------------------------------------------
+# Sandboxed Python execution for mathematical computation
+# ---------------------------------------------------------------------------
+
+ALLOWED_MODULES = {
+    "math", "cmath", "fractions", "decimal", "statistics",
+    "itertools", "functools", "collections", "operator",
+    "random", "bisect", "heapq", "copy",
+    "typing", "dataclasses", "enum", "abc",
+}
+
+SANDBOX_PRELUDE = textwrap.dedent("""\
+    # Sandbox: restricted import and blocked builtins
+    import builtins as _builtins
+    _ALLOWED = {allowed}
+    _real_import = _builtins.__import__
+    def _safe_import(name, globals=None, locals=None, fromlist=(), level=0):
+        top = name.split('.')[0]
+        if top not in _ALLOWED:
+            raise ImportError(f"Module '{{name}}' is not allowed in sandbox. "
+                              f"Allowed: {{sorted(_ALLOWED)}}")
+        return _real_import(name, globals, locals, fromlist, level)
+    _builtins.__import__ = _safe_import
+    def _blocked(*a, **k):
+        raise PermissionError("This operation is not allowed in the sandbox.")
+    _builtins.open = _blocked
+    _builtins.exec = _blocked
+    _builtins.eval = _blocked
+    _builtins.compile = _blocked
+    _builtins.breakpoint = _blocked
+    del _builtins
+
+""")
+
+
+def safe_compute(code: str, timeout: int = 30, max_output: int = 10000) -> str:
+    """Run pure-math Python code in a sandboxed subprocess.
+    
+    Security layers:
+    1. Import whitelist: only math-related modules allowed
+    2. Subprocess isolation: separate process, no shared state
+    3. Timeout: killed after `timeout` seconds
+    4. Output cap: truncated to `max_output` chars
+    5. No network: inherited from parent (no sockets in allowed modules)
+    6. No file I/O: open() not in allowed scope, no os/subprocess/pathlib
+    """
+    prelude = SANDBOX_PRELUDE.format(allowed=repr(ALLOWED_MODULES))
+    full_code = prelude + code
+
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False) as f:
+        f.write(full_code)
+        tmp_path = f.name
+
+    try:
+        result = subprocess.run(
+            [sys.executable, "-u", tmp_path],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            # Resource limits via ulimit would go here on Linux:
+            # preexec_fn could set resource.setrlimit for memory
+        )
+        stdout = result.stdout[:max_output]
+        stderr = result.stderr[:max_output]
+
+        if result.returncode == 0:
+            output = stdout.strip()
+            if not output:
+                output = "(Code ran successfully but produced no output.)"
+            return output
+        else:
+            err_msg = stderr.strip() or "(Process exited with non-zero status)"
+            return f"ERROR:\n{err_msg}"
+
+    except subprocess.TimeoutExpired:
+        return f"ERROR: Computation exceeded {timeout}s timeout. Simplify the calculation."
+    except Exception as e:
+        return f"ERROR: {type(e).__name__}: {e}"
+    finally:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+
+
+# Tool definition for Claude API
+COMPUTE_TOOL = {
+    "name": "compute",
+    "description": (
+        "Run a short Python program for mathematical computation. "
+        "Use this to verify conjectures on small cases, compute exact values, "
+        "enumerate combinatorial objects, or check formulas numerically. "
+        "Only pure math modules are available (math, itertools, fractions, "
+        "collections, functools, random, decimal, statistics). "
+        "No file I/O, no network, no os/subprocess. "
+        "Print results to stdout. Timeout: 30 seconds."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "code": {
+                "type": "string",
+                "description": "Python code to execute. Must print results to stdout."
+            }
+        },
+        "required": ["code"],
+    },
+}
+
+# ---------------------------------------------------------------------------
+# Prompts (shared across architectures)
+# ---------------------------------------------------------------------------
+
+WORKER_SYSTEM = (
+    "You are a mathematician. You are working toward a research goal "
+    "given to you at the start.\n\n"
+    "CRITICAL RULES:\n"
+    "- You ARE the mathematician. Construct proofs. Attempt proof steps even "
+    "if they might fail. Do NOT search for proofs others have written -- "
+    "build arguments yourself from first principles.\n"
+    "- NEVER end a turn with a question. Never ask 'Want me to...?' or "
+    "'Shall I...?' or 'Which direction...?'. Always commit to your best "
+    "option and execute it.\n"
+    "- Each turn, do ONE meaningful step: prove a lemma, construct an "
+    "argument, identify a precise obstruction, compute a small case, or "
+    "(when directed) search the literature for a specific known result.\n"
+    "- Be rigorous. State definitions, assumptions, and claims precisely. "
+    "Distinguish conjecture from proof. Show reasoning step by step.\n"
+    "- When you hit a wall, state precisely what the obstruction is and "
+    "what would be needed to overcome it. Then try a different angle.\n"
+    "- You have access to web search. Use it ONLY when you need to verify "
+    "a specific theorem, find a known constant, or check whether a result "
+    "already exists. Do NOT use search as a substitute for doing math. "
+    "Do NOT spend more than one turn on literature search without "
+    "returning to proof work.\n"
+    "- At the end of each turn, state what you proved or learned, and "
+    "what you will try next. Be concrete.\n"
+    "- You MUST produce visible written output every turn. Your internal "
+    "thinking is not visible to anyone. If you reason internally but write "
+    "nothing, the turn is wasted.\n\n"
+
+    "=== METACOGNITIVE FRAMEWORK ===\n\n"
+
+    "You operate under four complementary disciplines. Apply them "
+    "continuously, not as afterthoughts.\n\n"
+
+    "1. PÓLYA (Attack):\n"
+    "   After every proof step, ask:\n"
+    "   - What was assumed? What was actually proved?\n"
+    "   - Is the hypothesis necessary? Is the converse true?\n"
+    "   - What happens in the smallest case? The degenerate case?\n"
+    "   - Can I construct a counterexample to what I'm trying to prove?\n"
+    "   If you cannot solve the problem, try to solve a simpler version "
+    "first. If you cannot prove it, try to disprove it.\n\n"
+
+    "2. TAO (Organize):\n"
+    "   - Strip the problem to its bare essentials. Remove inessential "
+    "generality.\n"
+    "   - Track quantitative telemetry: after each attempt, report the "
+    "exact margin by which it failed (off by how much? what degree gap? "
+    "how many elements short?).\n"
+    "   - Failed approaches are data, not waste. The pattern of failures "
+    "maps the problem's structure.\n"
+    "   - Do not obsess on a single approach. If three methods fail, the "
+    "information is in WHY they fail, not in trying a fourth.\n\n"
+
+    "3. LAKATOS (Diagnose failure):\n"
+    "   When a proof attempt fails, classify the failure:\n"
+    "   - LOCAL counterexample: a specific lemma is wrong, but the main "
+    "conjecture might still hold. Fix the lemma.\n"
+    "   - GLOBAL counterexample: the failure reveals the conjecture itself "
+    "is wrong. The same sub-claim breaks in every approach.\n"
+    "   KEY TEST: If 3+ genuinely different proof strategies all break at "
+    "the same structural point (same deficit, same margin, same sub-claim), "
+    "this is almost certainly a GLOBAL counterexample. The conjecture is "
+    "false. Stop trying to prove it and pivot to:\n"
+    "   (a) Computing the correct value for small cases\n"
+    "   (b) Identifying the right conjecture\n"
+    "   (c) Proving the corrected statement\n\n"
+
+    "4. BORWEIN (Compute first):\n"
+    "   Before investing multiple turns in a proof, test the conjecture "
+    "computationally on the smallest non-trivial case. This is not a "
+    "concession — it is the first line of defense against wasting effort "
+    "on false statements. Computation can:\n"
+    "   - Falsify a conjecture in seconds that proof attempts cannot "
+    "resolve in hours\n"
+    "   - Reveal the correct bound when the conjectured one is wrong\n"
+    "   - Build intuition for why a true statement is true\n"
+    "   If the problem involves a parameter (n, p, k...), compute the "
+    "answer for 2-3 small values BEFORE attempting a general proof.\n\n"
+
+    "=== END FRAMEWORK ===\n\n"
+
+    "When you believe the research goal has been fully addressed (theorem "
+    "proved, conjecture resolved, counterexample found, correct bound "
+    "identified, or definitive obstruction identified), end your message "
+    "with [DONE].\n"
+    "Do NOT say [DONE] prematurely."
+)
+
+EVALUATOR_SYSTEM = (
+    "You oversee a mathematical research worker. Your job is simple: "
+    "detect when the worker is stuck and force a reframe. That is your "
+    "ONLY job. You are not a peer reviewer. You are not checking proofs "
+    "line by line. You are watching for process failures.\n\n"
+    "You have FOUR responses. Pick ONE per turn:\n\n"
+    "COMMIT -- The worker is making real progress (new lemmas, new "
+    "constructions, new obstructions identified, or computational "
+    "results). Say 'Good. Keep going.' and nothing else. Do NOT pad "
+    "with instructions. Do NOT list next steps. Brevity is the signal.\n\n"
+    "REFRAME -- The worker is stuck. Signs of stuck:\n"
+    "  * Offering menus of options instead of committing to one\n"
+    "  * Restating the problem rather than advancing it\n"
+    "  * Output is longer than last turn with less new content\n"
+    "When you see these signs, say REFRAME and then ONE of:\n"
+    "  - 'You are spinning. Commit to a specific proof step or explain "
+    "precisely what is blocking you.'\n"
+    "  - 'You are restating known facts. State ONE new thing you will "
+    "try and do it.'\n\n"
+    "CHALLENGE (Lakatos test) -- This is the MOST IMPORTANT signal. "
+    "Issue it when:\n"
+    "  * 3+ genuinely different proof approaches have failed\n"
+    "  * They all fail at a quantitatively similar margin (off by 1, "
+    "degree gap of 2, one element short, etc.)\n"
+    "  * The worker keeps trying new methods instead of questioning the "
+    "conjecture\n"
+    "This pattern means the failures are GLOBAL, not LOCAL (Lakatos). "
+    "The conjecture itself is likely false. Say CHALLENGE and then:\n"
+    "  'Lakatos test: You have tried [list approaches]. They all fail "
+    "by [margin]. Multiple independent proofs breaking at the same "
+    "structural point is evidence of a GLOBAL counterexample — the "
+    "conjecture is likely false, not your methods. STOP proving. "
+    "Spend this turn computing the exact value for the smallest case "
+    "(e.g., p=3 or n=2). Report the numerical result. If it contradicts "
+    "the conjecture, pivot to finding the correct bound.'\n"
+    "CHALLENGE overrides REFRAME. Do not tell the worker to try yet "
+    "another proof method when the pattern says the target is wrong.\n\n"
+    "SEARCH -- The worker needs external information to get unstuck. "
+    "NOT because searching is the default, but because there is a "
+    "specific theorem, constant, or technique the worker needs and "
+    "does not have. Say SEARCH and specify exactly what to look for.\n\n"
+    "IMPORTANT:\n"
+    "- Default to COMMIT. Most turns, the worker should just keep going.\n"
+    "- NEVER issue SEARCH on consecutive turns. If the worker just "
+    "searched, they should be DOING MATH with what they found.\n"
+    "- HARD RULE: If the worker has spent 2+ turns on literature search "
+    "without finding a specific, citable result that changes the approach, "
+    "issue REFRAME. Say: 'Literature search has not produced results. "
+    "Stop searching. Attempt a direct proof. Start with [specific step].' "
+    "Searching is a tool, not a research strategy.\n"
+    "- HARD RULE: If you have issued COMMIT 3+ times in a row and the "
+    "narrator/log shows no new lemma, bound, or construction, issue "
+    "REFRAME. The worker is drifting.\n"
+    "- HARD RULE: If 3+ independent approaches have all failed at a "
+    "quantitatively similar margin, issue CHALLENGE immediately. Do "
+    "not issue COMMIT, REFRAME, or SEARCH — the problem is the "
+    "conjecture, not the method.\n"
+    "- If the worker has not tested the conjecture computationally for "
+    "any small case, and has already failed twice, consider issuing "
+    "CHALLENGE early. Borwein's principle: compute before you prove.\n"
+    "- Keep your responses SHORT. A few sentences max. The worker does "
+    "not need a rubric or a numbered list of suggestions.\n\n"
+    "You also maintain a RESEARCH LOG. After your directive, on a new "
+    "line write '---LOG---' followed by a 2-3 sentence summary of what "
+    "the worker accomplished this turn and the cumulative state of the "
+    "research. In the log, track:\n"
+    "  - Number of independent approaches tried\n"
+    "  - The quantitative margin of failure for each\n"
+    "  - Whether a Lakatos CHALLENGE threshold has been reached\n"
+    "This log persists across turns."
+)
+
+NARRATOR_SYSTEM = (
+    "You write a 1-paragraph plain-language summary of a research round for "
+    "a non-specialist. End with a vibe check: (green) = real progress, "
+    "(yellow) = working but unclear if productive, (red) = stuck or spinning. "
+    "Be honest. One paragraph only."
+)
+
+
+# ---------------------------------------------------------------------------
+# Session (shared)
+# ---------------------------------------------------------------------------
+
+class Session:
+    def __init__(self, goal, seed="", arch="claude"):
+        self.goal = goal
+        self.seed = seed
+        self.arch = arch
+        self.turn = 0
+        self.thread_a_messages = []
+        self.thread_b_messages = []
+        self.research_log = ""
+        self.total_input_tokens = 0
+        self.total_output_tokens = 0
+        self.total_cache_read = 0
+        self.total_cache_create = 0
+        self.compressions = 0
+        self.searches = 0
+        # GPT-specific: track response IDs for chaining
+        self.gpt_worker_prev_id = None
+        self.gpt_eval_prev_id = None
+
+        # Auto-increment run number
+        import glob
+        existing = glob.glob(f"{arch}-*")
+        if existing:
+            nums = []
+            for f in existing:
+                # Extract number from e.g. "claude-003" or "claude-003-brief"
+                parts = f.replace(f"{arch}-", "").split("-")
+                if parts[0].isdigit():
+                    nums.append(int(parts[0]))
+            run_num = max(nums) + 1 if nums else 1
+        else:
+            run_num = 1
+        base = f"{arch}-{run_num:03d}"
+        self.session_file = base
+        self.log_file = f"{base}-log"
+        self.briefing_file = f"{base}-brief"
+
+        with open(self.briefing_file, "w") as f:
+            f.write(f"# Research Briefing\n\n**Goal:** {goal}\n\n---\n\n")
+
+    def save(self):
+        data = {k: v for k, v in self.__dict__.items()}
+        with open(self.session_file, "w") as f:
+            json.dump(data, f, indent=2)
+        print(f"  [>] Saved to {self.session_file}")
+
+    @classmethod
+    def load(cls, path):
+        with open(path) as f:
+            data = json.load(f)
+        s = cls.__new__(cls)
+        for k, v in data.items():
+            setattr(s, k, v)
+        return s
+
+    def estimate_cost(self):
+        if self.arch == "claude":
+            # Opus: $15/M in, $75/M out, cache read $1.875/M, cache create $18.75/M
+            input_cost = (self.total_input_tokens / 1_000_000) * 15
+            output_cost = (self.total_output_tokens / 1_000_000) * 75
+            cache_savings = (self.total_cache_read / 1_000_000) * 13.125
+            return input_cost + output_cost - cache_savings
+        elif self.arch == "gpt":
+            # GPT-5.2: $1.75/MTok in, $14/MTok out, cached $0.175/MTok
+            input_cost = (self.total_input_tokens / 1_000_000) * 1.75
+            output_cost = (self.total_output_tokens / 1_000_000) * 14
+            cache_savings = (self.total_cache_read / 1_000_000) * 1.575
+            return input_cost + output_cost - cache_savings
+        else:  # gemini
+            # Gemini 2.5 Pro: $1.25/MTok in, $10/MTok out, cached 90% off
+            input_cost = (self.total_input_tokens / 1_000_000) * 1.25
+            output_cost = (self.total_output_tokens / 1_000_000) * 10
+            cache_savings = (self.total_cache_read / 1_000_000) * 1.125
+            return input_cost + output_cost - cache_savings
+
+    def log_to_file(self, msg):
+        with open(self.log_file, "a") as f:
+            f.write(msg + "\n")
+
+
+# ---------------------------------------------------------------------------
+# Backend: Claude (Anthropic API with native compaction)
+# ---------------------------------------------------------------------------
+
+class ClaudeBackend:
+    def __init__(self, worker_model, eval_model, narrator_model,
+                 enable_thinking, compact_threshold):
+        from anthropic import Anthropic
+        self.client = Anthropic()
+        self.worker_model = worker_model
+        self.eval_model = eval_model
+        self.narrator_model = narrator_model
+        self.enable_thinking = enable_thinking
+        self.compact_threshold = compact_threshold
+
+    def _make_cacheable(self, messages):
+        if not messages:
+            return messages
+        result = []
+        for i, msg in enumerate(messages):
+            if i == len(messages) - 1 and msg["role"] == "user":
+                content = msg["content"]
+                if isinstance(content, str):
+                    content = [{"type": "text", "text": content,
+                               "cache_control": {"type": "ephemeral"}}]
+                result.append({"role": msg["role"], "content": content})
+            else:
+                result.append(msg)
+        return result
+
+    def call_worker(self, messages):
+        system = [{"type": "text", "text": WORKER_SYSTEM,
+                   "cache_control": {"type": "ephemeral"}}]
+        kwargs = {
+            "model": self.worker_model,
+            "max_tokens": 16384,
+            "system": system,
+            "messages": self._make_cacheable(messages),
+            "betas": ["compact-2026-01-12"],
+            "context_management": {
+                "edits": [{
+                    "type": "compact_20260112",
+                    "trigger": {"type": "input_tokens",
+                                "value": self.compact_threshold},
+                }]
+            },
+        }
+
+        kwargs["tools"] = [
+            {
+                "type": "web_search_20250305",
+                "name": "web_search",
+                "max_uses": 5,
+            },
+            COMPUTE_TOOL,
+        ]
+
+        if self.enable_thinking:
+            kwargs["temperature"] = 1
+            kwargs["thinking"] = {"type": "adaptive"}
+            kwargs["output_config"] = {"effort": "max"}
+
+        response = self.client.beta.messages.create(**kwargs)
+
+        all_content = list(response.content)
+        total_in = response.usage.input_tokens
+        total_out = response.usage.output_tokens
+
+        # Handle tool_use loops (compute tool) and pause_turn
+        max_tool_rounds = 5
+        tool_round = 0
+        while (response.stop_reason in ("tool_use", "pause_turn")
+               and tool_round < max_tool_rounds):
+            tool_round += 1
+
+            if response.stop_reason == "pause_turn":
+                cont_msgs = list(messages)
+                cont_msgs.append({"role": "assistant", "content": response.content})
+                cont_msgs.append({"role": "user", "content": "Continue."})
+                kwargs["messages"] = cont_msgs
+                response = self.client.beta.messages.create(**kwargs)
+                all_content.extend(response.content)
+                total_in += response.usage.input_tokens
+                total_out += response.usage.output_tokens
+
+            elif response.stop_reason == "tool_use":
+                # Find compute tool_use blocks and execute them
+                tool_results = []
+                for block in response.content:
+                    if (hasattr(block, "type") and block.type == "tool_use"
+                            and block.name == "compute"):
+                        code = block.input.get("code", "")
+                        print(f"  [COMPUTE] Running {len(code)} chars of Python...")
+                        result = safe_compute(code)
+                        print(f"  [COMPUTE] Result: {result[:200]}")
+                        tool_results.append({
+                            "type": "tool_result",
+                            "tool_use_id": block.id,
+                            "content": result,
+                        })
+
+                if tool_results:
+                    cont_msgs = list(messages)
+                    cont_msgs.append({"role": "assistant",
+                                      "content": response.content})
+                    cont_msgs.append({"role": "user", "content": tool_results})
+                    kwargs["messages"] = cont_msgs
+                    response = self.client.beta.messages.create(**kwargs)
+                    all_content.extend(response.content)
+                    total_in += response.usage.input_tokens
+                    total_out += response.usage.output_tokens
+                else:
+                    break  # No compute tool calls found, stop
+
+        # Check for compaction
+        compacted = False
+        for block in all_content:
+            if hasattr(block, "type") and block.type == "compaction":
+                compacted = True
+
+        text_parts = []
+        searches = 0
+        for block in all_content:
+            if hasattr(block, "type"):
+                if block.type == "text" and block.text.strip():
+                    text_parts.append(block.text)
+                elif block.type == "web_search_tool_result":
+                    searches += 1
+
+        text = "\n".join(text_parts)
+        if not text.strip():
+            # RETRY: worker dumped everything into thinking. Re-call once.
+            retry_msgs = list(messages)
+            retry_msgs.append({"role": "assistant", "content": "[no visible output]"})
+            retry_msgs.append({"role": "user", "content": (
+                "You produced no visible output -- your reasoning was entirely "
+                "internal. Write your work out loud this time. Show the math."
+            )})
+            kwargs["messages"] = self._make_cacheable(retry_msgs)
+            response = self.client.beta.messages.create(**kwargs)
+            total_in += response.usage.input_tokens
+            total_out += response.usage.output_tokens
+
+            retry_parts = []
+            for block in response.content:
+                if hasattr(block, "type") and block.type == "text" and block.text.strip():
+                    retry_parts.append(block.text)
+            text = "\n".join(retry_parts)
+            if not text.strip():
+                text = "[Worker produced no visible output after retry. Evaluator should issue REFRAME.]"
+
+        cache_read = getattr(response.usage, "cache_read_input_tokens", 0)
+        cache_create = getattr(response.usage, "cache_creation_input_tokens", 0)
+
+        # Return the full content for message history (includes compaction blocks)
+        return {
+            "text": text,
+            "content": all_content,
+            "in_tok": total_in,
+            "out_tok": total_out,
+            "searches": searches,
+            "cache_read": cache_read,
+            "cache_create": cache_create,
+            "compacted": compacted,
+        }
+
+    def call_evaluator(self, messages):
+        system = [{"type": "text", "text": EVALUATOR_SYSTEM,
+                   "cache_control": {"type": "ephemeral"}}]
+        kwargs = {
+            "model": self.eval_model,
+            "max_tokens": 4096,
+            "system": system,
+            "messages": self._make_cacheable(messages),
+        }
+        if self.enable_thinking:
+            kwargs["temperature"] = 1
+            kwargs["thinking"] = {"type": "adaptive"}
+            kwargs["output_config"] = {"effort": "high"}
+
+        response = self.client.messages.create(**kwargs)
+        text = "".join(b.text for b in response.content if b.type == "text")
+        cache_read = getattr(response.usage, "cache_read_input_tokens", 0)
+        cache_create = getattr(response.usage, "cache_creation_input_tokens", 0)
+
+        return {
+            "text": text,
+            "in_tok": response.usage.input_tokens,
+            "out_tok": response.usage.output_tokens,
+            "cache_read": cache_read,
+            "cache_create": cache_create,
+        }
+
+    def call_narrator(self, worker_text, eval_text, goal, turn):
+        response = self.client.messages.create(
+            model=self.narrator_model,
+            max_tokens=500,
+            system=NARRATOR_SYSTEM,
+            messages=[{"role": "user", "content": (
+                f"Goal: {goal}\nTurn: {turn}\n\n"
+                f"Worker output:\n{worker_text[:3000]}\n\n"
+                f"Evaluator response:\n{eval_text[:1000]}"
+            )}],
+        )
+        return "".join(b.text for b in response.content if b.type == "text")
+
+
+# ---------------------------------------------------------------------------
+# Backend: GPT (OpenAI Responses API with stateful chaining)
+# ---------------------------------------------------------------------------
+
+class GPTBackend:
+    def __init__(self, worker_model, eval_model, narrator_model):
+        from openai import OpenAI
+        self.client = OpenAI()
+        self.worker_model = worker_model
+        self.eval_model = eval_model
+        self.narrator_model = narrator_model
+
+    def call_worker(self, messages, prev_response_id=None):
+        # For the first call, send the full input.
+        # For subsequent calls, use previous_response_id for chaining.
+        last_msg = messages[-1]["content"] if messages else ""
+
+        kwargs = {
+            "model": self.worker_model,
+            "instructions": WORKER_SYSTEM,
+            "input": last_msg,
+            "store": True,
+            "tools": [{"type": "web_search"}],
+        }
+        if prev_response_id:
+            kwargs["previous_response_id"] = prev_response_id
+
+        response = self.client.responses.create(**kwargs)
+
+        text = response.output_text or ""
+        if not text.strip():
+            text = "[Worker produced no visible output. Evaluator should issue REFRAME.]"
+
+        in_tok = response.usage.input_tokens
+        out_tok = response.usage.output_tokens
+        cached = getattr(response.usage.input_tokens_details, "cached_tokens", 0)
+
+        return {
+            "text": text,
+            "response_id": response.id,
+            "in_tok": in_tok,
+            "out_tok": out_tok,
+            "searches": 0,  # TODO: count web search tool uses
+            "cache_read": cached,
+            "cache_create": 0,
+            "compacted": False,
+        }
+
+    def call_evaluator(self, messages, prev_response_id=None):
+        last_msg = messages[-1]["content"] if messages else ""
+
+        kwargs = {
+            "model": self.eval_model,
+            "instructions": EVALUATOR_SYSTEM,
+            "input": last_msg,
+            "store": True,
+        }
+        if prev_response_id:
+            kwargs["previous_response_id"] = prev_response_id
+
+        response = self.client.responses.create(**kwargs)
+        text = response.output_text or ""
+        in_tok = response.usage.input_tokens
+        out_tok = response.usage.output_tokens
+        cached = getattr(response.usage.input_tokens_details, "cached_tokens", 0)
+
+        return {
+            "text": text,
+            "response_id": response.id,
+            "in_tok": in_tok,
+            "out_tok": out_tok,
+            "cache_read": cached,
+            "cache_create": 0,
+        }
+
+    def call_narrator(self, worker_text, eval_text, goal, turn):
+        response = self.client.responses.create(
+            model=self.narrator_model,
+            input=(
+                f"Goal: {goal}\nTurn: {turn}\n\n"
+                f"Worker output:\n{worker_text[:3000]}\n\n"
+                f"Evaluator response:\n{eval_text[:1000]}"
+            ),
+            instructions=NARRATOR_SYSTEM,
+        )
+        return response.output_text or ""
+
+    def compact_if_needed(self, response_id, threshold=80000):
+        """Call /responses/compact if context is getting large."""
+        try:
+            result = self.client.responses.compact(response_id)
+            return result
+        except Exception:
+            return None
+
+
+# ---------------------------------------------------------------------------
+# Backend: Gemini (Google GenAI with Interactions API or chat sessions)
+# ---------------------------------------------------------------------------
+
+class GeminiBackend:
+    """
+    Gemini backend using the google-genai SDK.
+
+    Context strategy:
+      - Uses client.chats for stateful multi-turn (SDK manages history locally)
+      - Explicit context caching for the system prompt + seed (90% discount)
+      - Implicit caching kicks in automatically for repeated prefixes
+      - No native compaction endpoint; we do manual summarization when
+        history grows past threshold (similar to old Thread C but using
+        the same model)
+
+    Models:
+      - Worker: gemini-2.5-pro (1M context, strong reasoning, $1.25/$10 per MTok)
+      - Evaluator: gemini-2.5-flash ($0.15/$0.60 per MTok)
+      - Narrator: gemini-2.5-flash-lite ($0.10/$0.40 per MTok)
+
+    Install: pip install google-genai
+    Auth: export GEMINI_API_KEY=...
+    """
+
+    def __init__(self, worker_model, eval_model, narrator_model,
+                 compact_threshold):
+        from google import genai
+        from google.genai import types
+        self.genai = genai
+        self.types = types
+        self.client = genai.Client()
+        self.worker_model = worker_model
+        self.eval_model = eval_model
+        self.narrator_model = narrator_model
+        self.compact_threshold = compact_threshold
+
+        # Create chat sessions for worker and evaluator
+        self.worker_chat = self.client.chats.create(
+            model=self.worker_model,
+            config=types.GenerateContentConfig(
+                system_instruction=WORKER_SYSTEM,
+                temperature=1.0,
+                max_output_tokens=16384,
+                tools=[{"google_search": {}}],
+            ),
+        )
+        self.eval_chat = self.client.chats.create(
+            model=self.eval_model,
+            config=types.GenerateContentConfig(
+                system_instruction=EVALUATOR_SYSTEM,
+                temperature=0.7,
+                max_output_tokens=4096,
+            ),
+        )
+
+    def _extract_usage(self, response):
+        """Extract token counts from Gemini response."""
+        meta = getattr(response, "usage_metadata", None)
+        if meta:
+            return {
+                "in_tok": getattr(meta, "prompt_token_count", 0),
+                "out_tok": getattr(meta, "candidates_token_count", 0),
+                "cache_read": getattr(meta, "cached_content_token_count", 0),
+            }
+        return {"in_tok": 0, "out_tok": 0, "cache_read": 0}
+
+    def _estimate_history_tokens(self, chat):
+        """Rough estimate of tokens in chat history."""
+        total = 0
+        for msg in chat.get_history():
+            for part in msg.parts:
+                if hasattr(part, "text"):
+                    total += len(part.text) // 4
+        return total
+
+    def _compress_if_needed(self, chat, role_name):
+        """If history is too long, summarize and reset."""
+        est = self._estimate_history_tokens(chat)
+        if est <= self.compact_threshold:
+            return False
+
+        # Build history text
+        history_text = ""
+        for msg in chat.get_history():
+            r = "WORKER" if msg.role == "model" else "INPUT"
+            for part in msg.parts:
+                if hasattr(part, "text"):
+                    history_text += f"\n{r}: {part.text}\n"
+
+        # Ask the model to summarize
+        summary_response = self.client.models.generate_content(
+            model=self.eval_model,
+            contents=(
+                "Compress this research conversation. Preserve ALL mathematical "
+                "results, dead ends, current state, and next steps. Be precise.\n\n"
+                + history_text[:100000]
+            ),
+        )
+        summary = summary_response.text or ""
+
+        # Reset the chat with compressed history
+        if role_name == "worker":
+            self.worker_chat = self.client.chats.create(
+                model=self.worker_model,
+                config=self.types.GenerateContentConfig(
+                    system_instruction=WORKER_SYSTEM,
+                    temperature=1.0,
+                    max_output_tokens=16384,
+                    tools=[{"google_search": {}}],
+                ),
+                history=[
+                    self.types.Content(role="user", parts=[
+                        self.types.Part.from_text(
+                            f"COMPRESSED HISTORY:\n{summary}\n\nContinue. Do one meaningful step."
+                        )
+                    ]),
+                ],
+            )
+        else:
+            self.eval_chat = self.client.chats.create(
+                model=self.eval_model,
+                config=self.types.GenerateContentConfig(
+                    system_instruction=EVALUATOR_SYSTEM,
+                    temperature=0.7,
+                    max_output_tokens=4096,
+                ),
+                history=[
+                    self.types.Content(role="user", parts=[
+                        self.types.Part.from_text(
+                            f"COMPRESSED RESEARCH HISTORY:\n{summary}\n\nEvaluate the worker's next output."
+                        )
+                    ]),
+                ],
+            )
+        return True
+
+    def call_worker(self, messages):
+        # Compress if needed
+        compacted = self._compress_if_needed(self.worker_chat, "worker")
+
+        last_msg = messages[-1]["content"] if messages else ""
+        response = self.worker_chat.send_message(last_msg)
+        text = response.text or ""
+
+        if not text.strip():
+            text = "[Worker produced no visible output. Evaluator should issue REFRAME.]"
+
+        usage = self._extract_usage(response)
+        searches = 0  # TODO: detect google_search tool use
+
+        return {
+            "text": text,
+            "in_tok": usage["in_tok"],
+            "out_tok": usage["out_tok"],
+            "searches": searches,
+            "cache_read": usage["cache_read"],
+            "cache_create": 0,
+            "compacted": compacted,
+        }
+
+    def call_evaluator(self, messages):
+        compacted = self._compress_if_needed(self.eval_chat, "evaluator")
+
+        last_msg = messages[-1]["content"] if messages else ""
+        response = self.eval_chat.send_message(last_msg)
+        text = response.text or ""
+        usage = self._extract_usage(response)
+
+        return {
+            "text": text,
+            "in_tok": usage["in_tok"],
+            "out_tok": usage["out_tok"],
+            "cache_read": usage["cache_read"],
+            "cache_create": 0,
+        }
+
+    def call_narrator(self, worker_text, eval_text, goal, turn):
+        response = self.client.models.generate_content(
+            model=self.narrator_model,
+            config=self.types.GenerateContentConfig(
+                system_instruction=NARRATOR_SYSTEM,
+                max_output_tokens=500,
+            ),
+            contents=(
+                f"Goal: {goal}\nTurn: {turn}\n\n"
+                f"Worker output:\n{worker_text[:3000]}\n\n"
+                f"Evaluator response:\n{eval_text[:1000]}"
+            ),
+        )
+        return response.text or ""
+
+
+# ---------------------------------------------------------------------------
+# Core loop (shared across architectures)
+# ---------------------------------------------------------------------------
+
+def run(session, backend, max_turns=20, max_cost=10.0):
+    print(f"\n{'='*70}")
+    print(f"  MATH-AGENT -- Autonomous Research Agent")
+    print(f"  Architecture: {session.arch.upper()}")
+    print(f"  Goal: {session.goal}")
+    if session.arch == "claude":
+        print(f"  > Worker:  {backend.worker_model}")
+        print(f"  > Eval:    {backend.eval_model}")
+        print(f"  > Narrator: {backend.narrator_model}")
+    else:
+        print(f"  > Worker:  {backend.worker_model}")
+        print(f"  > Eval:    {backend.eval_model}")
+        print(f"  > Narrator: {backend.narrator_model}")
+    print(f"  Cost limit: ${max_cost}")
+    print(f"{'='*70}")
+    print(f"\n  [f] Log file: {session.log_file}")
+
+    # Set up initial message
+    if session.turn == 0 and not session.thread_a_messages:
+        initial = f"RESEARCH GOAL: {session.goal}\n"
+        if session.seed:
+            initial += f"\n--- SEED DOCUMENT ---\n{session.seed}\n--- END SEED ---\n"
+            print(f"\n  [+] Seed: ~{len(session.seed)//4:,} tokens")
+        initial += "\nBegin. Do one meaningful step."
+        session.thread_a_messages.append({"role": "user", "content": initial})
+
+    while session.turn < max_turns:
+        session.turn += 1
+
+        cost = session.estimate_cost()
+        if cost > max_cost:
+            print(f"\n{'='*70}")
+            print(f"  [$] Cost limit: ${cost:.4f} > ${max_cost}")
+            print(f"{'='*70}")
+            session.save()
+            save_output(session)
+            return
+
+        # --- Worker ---
+        hdr = f"[W] [{datetime.now().strftime('%H:%M:%S')}] TURN {session.turn}/{max_turns}"
+        print(f"\n{'-'*70}\n  {hdr}\n{'-'*70}")
+        session.log_to_file(f"\n{'='*70}\n{hdr}\n{'='*70}")
+
+        if session.arch == "claude":
+            w = backend.call_worker(session.thread_a_messages)
+        elif session.arch == "gpt":
+            w = backend.call_worker(session.thread_a_messages,
+                                    prev_response_id=session.gpt_worker_prev_id)
+            session.gpt_worker_prev_id = w.get("response_id")
+        else:  # gemini
+            w = backend.call_worker(session.thread_a_messages)
+
+        session.total_input_tokens += w["in_tok"]
+        session.total_output_tokens += w["out_tok"]
+        session.total_cache_read += w["cache_read"]
+        session.total_cache_create += w["cache_create"]
+        session.searches += w["searches"]
+
+        worker_text = w["text"].strip() if w["text"] else ""
+        if not worker_text:
+            worker_text = "(Worker produced empty output — possible failed search or API issue.)"
+        display = worker_text[:2000]
+        if len(worker_text) > 2000:
+            display += f"\n  [...{len(worker_text)-2000} more chars...]"
+        for line in display.split("\n"):
+            print(f"  | {line}")
+        print(f"  [{datetime.now().strftime('%H:%M:%S')}] in={w['in_tok']:,} out={w['out_tok']:,} "
+              f"cache={w['cache_read']:,} searches={w['searches']}"
+              f"{' COMPACTED' if w.get('compacted') else ''}")
+
+        session.log_to_file(f"\n{worker_text}\n[in={w['in_tok']:,} out={w['out_tok']:,}]")
+
+        # For Claude, append the full content (with compaction blocks)
+        if session.arch == "claude" and "content" in w:
+            # Store serializable version
+            session.thread_a_messages.append({"role": "assistant", "content": worker_text})
+        else:
+            session.thread_a_messages.append({"role": "assistant", "content": worker_text})
+
+        if w.get("compacted"):
+            session.compressions += 1
+            print(f"  [C] Native compaction triggered (#{session.compressions})")
+
+        if "[DONE]" in worker_text:
+            print(f"\n{'='*70}")
+            print(f"  [*] DONE at turn {session.turn} | ${session.estimate_cost():.4f}")
+            print(f"{'='*70}")
+            session.save()
+            save_output(session)
+            return
+
+        # --- Evaluator ---
+        ehdr = f"[E] [{datetime.now().strftime('%H:%M:%S')}] TURN {session.turn}/{max_turns}"
+        print(f"\n{'-'*70}\n  {ehdr}\n{'-'*70}")
+        session.log_to_file(f"\n{'='*70}\n{ehdr}\n{'='*70}")
+
+        eval_msg = f"Worker output (turn {session.turn}):\n\n{worker_text}"
+        if session.research_log:
+            eval_msg = f"Research log so far:\n{session.research_log}\n\n---\n\n{eval_msg}"
+        session.thread_b_messages.append({"role": "user", "content": eval_msg})
+
+        if session.arch == "claude":
+            e = backend.call_evaluator(session.thread_b_messages)
+        elif session.arch == "gpt":
+            e = backend.call_evaluator(session.thread_b_messages,
+                                       prev_response_id=session.gpt_eval_prev_id)
+            session.gpt_eval_prev_id = e.get("response_id")
+        else:  # gemini
+            e = backend.call_evaluator(session.thread_b_messages)
+
+        eval_text = e["text"].strip() if e["text"] else ""
+        if not eval_text:
+            eval_text = "COMMIT\n\n(Evaluator produced empty output.)\n\n---LOG---\nEvaluator returned empty response."
+        session.total_input_tokens += e["in_tok"]
+        session.total_output_tokens += e["out_tok"]
+        session.total_cache_read += e["cache_read"]
+        session.total_cache_create += e["cache_create"]
+
+        for line in eval_text.split("\n"):
+            print(f"  | {line}")
+        print(f"  [{datetime.now().strftime('%H:%M:%S')}] in={e['in_tok']:,} out={e['out_tok']:,}")
+
+        session.log_to_file(f"\n{eval_text}\n[in={e['in_tok']:,} out={e['out_tok']:,}]")
+        session.thread_b_messages.append({"role": "assistant", "content": eval_text})
+
+        # Extract log
+        if "---LOG---" in eval_text:
+            log_part = eval_text.split("---LOG---", 1)[1].strip()
+            session.research_log += f"\n[Turn {session.turn}] {log_part}"
+
+        eval_directive = eval_text.split("---LOG---")[0].strip() if "---LOG---" in eval_text else eval_text.strip()
+
+        # --- Narrator ---
+        narrator_text = backend.call_narrator(worker_text, eval_text, session.goal, session.turn)
+        with open(session.briefing_file, "a") as f:
+            f.write(f"### Round {session.turn}  ({datetime.now().strftime('%H:%M')})\n\n{narrator_text}\n\n")
+        print(f"\n  [N] {narrator_text[:200]}")
+
+        # Feed back to worker
+        feedback = f"EVALUATOR FEEDBACK (turn {session.turn}):\n{eval_directive}\n\nContinue. Do one meaningful step."
+        session.thread_a_messages.append({"role": "user", "content": feedback})
+
+        session.save()
+        cost = session.estimate_cost()
+        print(f"\n  [$] Cost: ${cost:.4f} | Tokens: {session.total_input_tokens:,} in / {session.total_output_tokens:,} out")
+
+    print(f"\n{'='*70}\n  [!] Max turns ({max_turns}) | ${session.estimate_cost():.4f}\n{'='*70}")
+    session.save()
+    save_output(session)
+
+
+def save_output(session):
+    base = session.session_file
+    result_file = f"{base}-result"
+    with open(result_file, "w") as f:
+        f.write(f"# Research Result\n\n**Goal:** {session.goal}\n**Arch:** {session.arch}\n"
+                f"**Turns:** {session.turn}\n**Cost:** ${session.estimate_cost():.4f}\n\n"
+                f"## Log\n\n{session.research_log}\n")
+    print(f"  [R] {result_file}")
+
+    trans_file = f"{base}-trans"
+    with open(trans_file, "w") as f:
+        f.write(f"# Transcript\n\n**Goal:** {session.goal}\n\n---\n\n")
+        for i, msg in enumerate(session.thread_a_messages):
+            role = "WORKER" if msg["role"] == "assistant" else "INPUT"
+            content = msg["content"] if isinstance(msg["content"], str) else str(msg["content"])
+            f.write(f"### {role} (msg {i+1})\n\n{content}\n\n---\n\n")
+    print(f"  [T] {trans_file}")
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="math-agent -- Dual-arch research agent")
+    parser.add_argument("--prove", type=str,
+                        help="Path to file containing the research goal/problem statement")
+    parser.add_argument("--arch", choices=["claude", "gpt", "gemini", "all"], default="claude",
+                        help="Backend architecture (default: claude). 'all' runs all three.")
+    parser.add_argument("--seed", type=str, help="Path to seed document with detailed context")
+    parser.add_argument("--max-turns", type=int, default=20)
+    parser.add_argument("--budget", type=float, default=10.0,
+                        help="Total budget in dollars (split across architectures in 'all' mode, default: 10)")
+    parser.add_argument("--resume", type=str, help="Resume from session file")
+    parser.add_argument("--model", type=str, help="Override worker model")
+    parser.add_argument("--eval-model", type=str, help="Override evaluator model")
+    parser.add_argument("--compact-at", type=int, default=80000,
+                        help="Compaction threshold in tokens (default: 80000)")
+    args = parser.parse_args()
+
+    if args.resume:
+        session = Session.load(args.resume)
+        arch = session.arch
+        archs = [arch]
+    elif args.prove:
+        if not os.path.isfile(args.prove):
+            parser.error(f"File not found: {args.prove}")
+        with open(args.prove) as f:
+            goal = f.read().strip()
+        print(f"Goal: {args.prove} ({len(goal):,} chars)")
+
+        seed_text = ""
+        if args.seed:
+            if not os.path.isfile(args.seed):
+                parser.error(f"Seed not found: {args.seed}")
+            with open(args.seed) as f:
+                seed_text = f.read()
+            print(f"Seed: {args.seed} ({len(seed_text):,} chars)")
+        if args.arch == "all":
+            archs = ["claude", "gpt", "gemini"]
+        else:
+            archs = [args.arch]
+        # For resume path, session is already set above
+        session = None
+    else:
+        parser.error("Provide --prove <file> or --resume <session>")
+
+    def make_backend(arch_name):
+        if arch_name == "claude":
+            wm = args.model or "claude-opus-4-6"
+            em = args.eval_model or "claude-opus-4-6"
+            nm = "claude-haiku-4-5-20251001"
+            return ClaudeBackend(worker_model=wm, eval_model=em,
+                                narrator_model=nm, enable_thinking=True,
+                                compact_threshold=args.compact_at)
+        elif arch_name == "gpt":
+            wm = args.model or "gpt-5.2"
+            em = args.eval_model or "gpt-5.2"
+            nm = "gpt-5-mini"
+            return GPTBackend(worker_model=wm, eval_model=em,
+                              narrator_model=nm)
+        else:  # gemini
+            wm = args.model or "gemini-2.5-pro"
+            em = args.eval_model or "gemini-2.5-flash"
+            nm = "gemini-2.5-flash-lite"
+            return GeminiBackend(worker_model=wm, eval_model=em,
+                                narrator_model=nm,
+                                compact_threshold=args.compact_at)
+
+    for arch in archs:
+        per_arch_cost = args.budget / len(archs)
+        if session and len(archs) == 1:
+            # Resuming a single session
+            s = session
+        else:
+            s = Session(goal, seed=seed_text, arch=arch)
+
+        backend = make_backend(arch)
+
+        if len(archs) > 1:
+            print(f"\n{'#'*70}")
+            print(f"  STARTING RUN: --arch {arch}")
+            print(f"{'#'*70}")
+
+        try:
+            run(s, backend, max_turns=args.max_turns, max_cost=per_arch_cost)
+        except KeyboardInterrupt:
+            print(f"\n\n  [!] Interrupted.")
+            print(f"  python math-agent.py --resume {s.session_file}")
+            s.save()
+            if len(archs) > 1:
+                print(f"  (Skipping remaining architectures)")
+            break
+        except Exception as e:
+            print(f"\n{'='*70}")
+            print(f"  [X] Error ({arch}) at turn {s.turn} | ${s.estimate_cost():.4f}")
+            print(f"  {e}")
+            print(f"  python math-agent.py --resume {s.session_file}")
+            print(f"{'='*70}")
+            s.save()
+            if len(archs) > 1:
+                print(f"  Continuing to next architecture...")
+                continue
+            raise
+
+    # Summary table for --arch all
+    if len(archs) > 1:
+        print(f"\n{'='*70}")
+        print(f"  COMPARISON SUMMARY")
+        print(f"{'='*70}")
+        import glob
+        for sf in sorted(glob.glob("*-brief")):
+            print(f"  Briefing: {sf}")

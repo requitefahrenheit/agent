@@ -1,0 +1,77 @@
+# Research Briefing
+
+**Goal:** Prove eta(Cp3) <= 4p-2 for odd primes p
+
+---
+
+### Round 1  (17:16)
+
+**Summary:** The worker hasn't yet engaged with the problem of proving the Lusternik-Schnirelmann category bound η(CP³) ≤ 4p-2 for odd primes p. After the initial reframe, there's no documented attempt at specific proof strategies, computational exploration, or even a clear articulation of which tools might apply (whether cohomological methods, cup-length arguments, or explicit covering constructions). The blocker appears to be organizational rather than mathematical—the problem needs a concrete first step, such as computing cup-length in mod-p cohomology of CP³, reviewing known bounds on category for complex projective spaces, or isolating which prime-dependent constraints might tighten the bound.
+
+**Vibe check:** 🔴 (red) — stuck in the starting gate; need immediate commitment to a single, concrete approach or calculation to break the paralysis.
+
+### Round 2  (17:25)
+
+**Summary for non-specialist:**
+The worker has now been asked twice to make progress on a problem about eta-invariants (a measure of complexity in topology), but produced no output either time. The evaluator has now issued a "REFRAME" — essentially saying "stop, you need to actually state what you're trying to prove in plain terms, pick one concrete approach to try, and work through a simple example by hand to get unstuck." This is a red flag: two silent turns in a row suggests the worker either doesn't understand the problem, lacks a strategy to attack it, or isn't engaging meaningfully. Before continuing, the worker must articulate the precise conjecture (what is eta(Cp³) exactly? what does the upper bound 4p−2 mean?) and compute at least one small case where p=3 to see if the bound even plausibly holds. 
+
+**Vibe: 🔴 (red)** — stuck in neutral, zero output twice, now forced to restart with a concrete problem statement and hand calculation.
+
+### Round 3  (17:30)
+
+The worker has made solid foundational progress by precisely restating the target bound η(C_p³) ≤ 4p−2 and identifying p=3 as the smallest test case (bound of 10), which is concrete and verifiable. However, we're still in the setup phase—the problem has been formalized but no proof strategy or computational verification has actually been executed yet. The worker has correctly recognized this is about finding zero-sum subsequences in sequences over ℤ_p³ and seems poised to either verify the p=3 case computationally or attempt a theoretical approach, but either way, no meaningful mathematical progress on the actual proof has been made. The work is necessary groundwork, but until we see either a computational confirmation of the base case or the sketch of a proof technique (combinatorial pigeonhole, linear algebra over finite fields, or probabilistic methods), we can't tell if the approach will be productive or hit a wall.
+
+**(yellow)** — Problem is now precisely stated and ready to work with, but we're still circling the runway with no engine engaged yet.
+
+### Round 4  (17:38)
+
+**Summary for non-specialists:** This research aims to prove that in a 3-dimensional structure over integers mod p (where p is an odd prime), any sequence of 4p−2 elements must contain a subsequence that sums to zero. The team identified the smallest test case (p=3) three turns ago but hasn't actually tried to solve it yet—they've only stated the problem. The reframe directive is now forcing them to *do the math*: work through all sequences of 10 elements in the p=3 case by hand or systematic argument and verify the zero-sum property holds. Once that concrete case is solved, they'll commit to one general strategy (likely induction or a pigeonhole argument) rather than continuing to spin. **(red)** = stuck spinning on setup; no actual computation attempted despite three turns of discussion.
+
+### Round 5  (17:47)
+
+**Summary for Non-Specialist:**
+
+The research team is trying to prove an upper bound on a mathematical property called η (eta) for a specific algebraic structure, but has hit a wall after five attempts with no substantial progress. The evaluator just gave the team a concrete lifeline: focus only on the simplest case (p=3), use the Davenport constant (a tool from additive combinatorics that guarantees zero-sum subsequences exist), and check whether sequences can be broken into shorter zero-sum pieces. The actual computation is straightforward—the Davenport constant for this structure is 7, meaning any sequence of 10 elements must contain a zero-sum subset—but the team hasn't executed any calculation or written any proof lines yet, despite clear instructions. This is either a sign that the worker needs different tools entirely (like literature search), that there's a conceptual misunderstanding being talked past, or that the approach itself is a dead end that nobody wants to admit.
+
+**Vibe: 🔴 Red** — Three consecutive silent turns before a reframe suggests the framework isn't clicking. The concrete computational seed should unlock something, but if turn 6 also produces no output, the research direction needs radical reassessment (literature search, or abandonment of this proof strategy).
+
+### Round 6  (17:55)
+
+The worker has identified a promising structural reduction: proving η(ℤ₃³) ≤ 10 reduces to finding the maximum "cap" (subset with no three elements summing to zero) in the 13 paired elements of ℤ₃³ \ {0}, then multiplying by 2 since each element can appear with multiplicity ≤ 2. This is a concrete, computable problem—the cap-set method—and the logic is sound: no 0, no ±v pairs, no 3v = 0, and no three distinct elements summing to zero are all necessary and sufficient for a zero-sum-free sequence. The bottleneck is now computational: finding the maximum cap in this specific setting for p = 3, which should be doable by exhaustive or greedy search. If max cap size is ≤ 5, then max sequence length is ≤ 10 and the bound holds. This is a real shift from earlier turns—from stuck to a concrete path forward with clear next steps. (green)
+
+### Round 7  (17:57)
+
+**Plain-Language Summary:** After six turns of spinning without concrete computation, the worker is finally being forced to do the actual finite math: find the biggest subset of 13 antipodal pairs in ℤ₃³ where no three elements sum to zero. This is the cap-set problem for p=3, and it's a straightforward (if tedious) combinatorial check that should take minutes—not turns of restating intent. Once solved, it verifies the base case η(C₃³) ≤ 10, which anchors the induction for the general bound η(Cₚ³) ≤ 4p−2. The reframe is necessary because the worker keeps declaring action without executing; the evaluator is now demanding actual enumeration. (🔴 **red**) — The project has stalled on a solvable subproblem; lack of execution after multiple turns suggests either conceptual confusion or avoidance of the computational work needed to move forward.
+
+### Round 8  (18:00)
+
+After 8 turns, this research attempt remains stalled in conceptual reformulation without any concrete computation. The worker has identified a promising cap-set approach to bound η(C_p^3) but keeps retreating into "let me reconsider the setup" rather than executing even a single worked example—first on Z_3^3 with explicit elements, then working toward the general case. The fundamental issue is clear (which subsequences of bounded length avoid summing to zero in a multiset), but without actually computing which triples from {(1,0,0), (0,1,0), (0,0,1), (1,1,0), (1,0,1)} sum to zero in Z_3^3, or testing how far this approach scales, there's no way to know if the bound strategy is salvageable. The evaluator's directive to "pick 5 elements and check" is the right move: hands-on computation breaks analysis paralysis and either reveals that the cap-set angle is tractable or shows it doesn't yield the target bound. Progress requires shifting from recursive reframing to desk work. **(red)**
+
+### Round 9  (18:04)
+
+You've spent 9 turns on a hard zero-sum problem about the Erdős-Ginzburg-Ziv constant for cyclic groups, repeatedly saying you're about to "compute" or "verify," but you haven't written down a single concrete vector, sum, or numerical result — just abstract talk about approaches that might work (cap-sets, combinatorial reduction, etc.). The evaluator is rightfully calling you out: either construct an explicit set of elements in Z_p^3, add them up to show which subsequences give zero-sum, and report the actual size you achieved, or admit you don't know how to proceed and ask for help with a concrete example like Z_3^3. Right now you're spinning in high-level strategy without touching ground reality. **(red)**
+
+### Round 10  (18:09)
+
+The worker has made a potentially game-changing computational discovery: a sequence of 14 elements in Z₃³ (the 7 nonzero elements of {0,1}³ each with multiplicity 2) appears to be zero-sum-free for all subsequences of length ≤ 3, which would mean η(Z₃³) ≥ 14 and directly contradict the claim that η(Cₚ³) ≤ 4p−2 = 10 for p=3. This is either a genuine counterexample showing the conjecture is misstated (perhaps it should be about Z_p² not Z_p³, or the bound needs revision), or there's a computational error in the verification. The next critical step is to rigorously confirm this construction and determine whether the problem statement or the approach needs fundamental revision—this isn't progress on the original goal yet, but it's a crucial reality check. (yellow)
+
+### Round 11  (18:11)
+
+A critical development: after ten turns of structural spinning, the worker found a concrete 14-element sequence in ℤ₃³ with no zero-sum of length ≤3, proving η(ℤ₃³) ≥ 15, which exceeds the bound 4p−2 = 10 for p=3—meaning the conjecture as stated appears to be **false for rank 3**. The worker verified η(ℤ₃²) = 7 = 3p−2 (consistent with a corrected rank-2 bound), suggesting the original problem statement may have mixed up dimensions or the bound should only apply to ℤₚ². This is a Lakatos-style turning point: rather than being stuck, the work has clarified that either the conjecture needs restriction to rank 2 or the bound needs adjustment. The construction logic is sound (elements from {0,1}³ provably avoid small zero-sums), but the path forward splits: either prove η(ℤₚ²) ≤ 4p−2 directly, or determine the correct bound for rank 3. **(yellow)** — real progress on understanding the problem space, but the goal as originally stated may be misdirected; needs clarification on whether rank-3 was ever in scope or if the problem has been implicitly solved as unsolvable.
+
+### Round 12  (18:16)
+
+**Summary:** Over 12 turns, we discovered a concrete counterexample showing the original conjecture is false: a construction in ℤ₃³ using {0,1}³ vectors achieves η(ℤ₃³) ≥ 15, which exceeds the claimed bound of 4p−2 = 10. The math checks out (three distinct {0,1}³ elements sum to zero only if all equal; 2v+w=0 forces w=v), but the worker keeps saying "let me compute" without actually computing, repeating the same stalled pattern from earlier turns. The hard part is done—we've proven the conjecture false—but now we're stuck because the actual problem statement is unclear: is this supposed to be about ℤ_p² (where η = 3p−2 is known), or is the correct bound for ℤ_p³ something like 8p−3? **Vibe: (red) spinning**—we have a real result but can't proceed without clarifying what problem we're actually solving.
+
+### Round 13  (18:24)
+
+**Summary:** The worker has successfully constructed an explicit counterexample showing that the original conjecture η(C_p³) ≤ 4p−2 is **false** for p=3. The construction—taking each of the 7 nonzero elements of {0,1}³ ⊂ ℤ_3³ with multiplicity 2, giving a 14-element sequence—provably contains no zero-sum subsequences of length ≤3 (since any three-element zero sum would require all three coordinates to match, needing three identical copies, but only two exist). This gives η(ℤ_3³) ≥ 15, contradicting the bound 4(3)−2 = 10. After 13 turns of exploration, we've determined the conjecture as stated is incorrect, likely due to a transcription error in the original problem. The productive path forward is to identify the correct statement (perhaps η(C_p²) ≤ 3p−2, or a different exponent/coefficient), not to keep proving a false claim. **(red)** — genuine progress in proving the conjecture wrong, but the goal itself appears malformed; further work requires clarifying the actual problem statement.
+
+### Round 14  (18:31)
+
+The worker has definitively shown that η(ℤ₃³) ≥ 15, which exceeds 4p−2 = 10, proving the original conjecture false for rank 3—but then spent turn 14 re-verifying this same result for the third time instead of moving forward. The evaluator is rightfully calling out the stalling and demanding a pivot: either refocus on proving η(ℤₚ²) ≤ 3p−2 (which might be the actual conjecture), or find and prove the correct bound for rank 3. The worker has concrete evidence of a problem but hasn't read the evaluator's instruction to pick a direction and start a real proof attempt. This is a critical moment where the work either recovers by committing to a well-defined theorem, or continues spinning. **(red)** — The counterexample is real progress, but 14 turns in with 3 repetitive verification cycles suggests the worker is either confused about the goal or avoiding the harder work of proving a correct statement.
+
+### Round 15  (18:41)
+
+You've spent 15 turns verifying the same counterexample repeatedly—a strong signal you're stuck in a loop rather than making progress. The buried insight is real and important: you noted the original seed mentions $D_3(C_p \oplus C_{2p}^2)$ and $D(C_p \oplus C_{2p} \oplus C_{2p})$, which are completely different from $\eta(C_p^3)$. Before doing any more computation, you need to stop and write down the exact problem statement: the precise definition of whatever parameter you're trying to bound (is it $\eta$, $D_3$, or something else?), the exact group (is it $C_p^3$, or $C_p \oplus C_{2p}^2$, or a different structure?), and whether the {0,1}³ construction remains a counterexample under the correct interpretation. This 30-second clarification step will either reveal you've been solving the wrong problem entirely, or confirm your formulation and let you move forward with confidence. Right now you're wasting cycles on a potentially misframed goal. (red)
+

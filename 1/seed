@@ -1,0 +1,95 @@
+goal.txt:
+
+Prove eta(Cp3) <= 4p-2 for odd primes p
+
+
+research_seed_v2.md:
+
+# Research Seed: Proving eta(C_p^3) <= 4p-2
+#
+# ## Your Mission
+#
+# Prove that eta(C_p^3) <= 4p-2 for all odd primes p.
+#
+# Here eta(G) is the smallest N such that every sequence of N elements over G contains a nonempty zero-sum subsequence of length at most exp(G). For G = C_p^3, exp(G) = p, so you need: every sequence of 4p-2 elements over C_p^3 contains a zero-sum subsequence of length <= p.
+#
+# You are the mathematician. Construct the proof. Do not search for it.
+#
+# ## Why This Matters
+#
+# This is the key bottleneck in proving D(C_p + C_{2p} + C_{2p}) = 5p-2. The reduction is already established:
+#
+# 1. Lemma A reduces D(C_p + C_{2p}^2) <= D_3(C_p^3) [proven].
+# 2. If eta(C_p^3) <= 4p-2, then from any sequence of length 5p-2 over C_p^3 we can extract two disjoint zero-sums of length <= p (using eta twice: first extraction from 5p-2 elements, second from >= 4p-2 remaining). The remainder has length >= 3p-2 = D(C_p^3), guaranteeing a third zero-sum. Three disjoint zero-sums gives D_3(C_p^3) <= 5p-2. Done.
+#
+# So everything reduces to: eta(C_p^3) <= 4p-2.
+#
+# ## What Is Known
+#
+# | Fact | Value | Source |
+# |------|-------|--------|
+# | D(C_p^3) | 3p-2 | Olson |
+# | D(C_p^2) | 2p-1 | Olson |
+# | eta(C_p) | p | EGZ theorem |
+# | eta(C_p^2) | 3p-2 | Known (= D(C_p^2) + p - 1) |
+# | s(C_p^3) | >= 9p-8 | Lower bound; too large for our needs |
+#
+# Note: eta(C_p^2) = 3p-2 means every sequence of 3p-2 elements over C_p^2 has a zero-sum of length <= p. This is a key tool.
+#
+# ## Dead Ends (Do Not Repeat)
+#
+# ### Dead End: Harborth constant route
+# s(C_p^3) >= 9p-8, so we cannot extract zero-sums of length EXACTLY p. But we don't need exact length p -- we need length AT MOST p. That's eta, not s. These are different constants.
+#
+# ### Dead End: Greedy extraction with D(C_p^3)
+# D(C_p^3) = 3p-2 guarantees a zero-sum but it could have length up to 3p-2. Too long -- after two extractions of length 3p-2, remainder is negative. Need SHORT zero-sums.
+#
+# ### Dead End: Naive pigeonhole
+# With 4p-2 elements over C_p^3 (which has p^3 elements), average multiplicity is (4p-2)/p^3 which vanishes. Raw pigeonhole on elements doesn't help.
+#
+# ## Proof Strategies to Try
+#
+# ### Strategy A: Project and lift
+#
+# Project the sequence onto C_p^2 (drop one coordinate). The projection has 4p-2 elements over C_p^2. Since eta(C_p^2) = 3p-2 <= 4p-2, extract a zero-sum T_1 of length <= p in the projection. The pre-images of T_1 form a subsequence with first two coordinates summing to zero. The third coordinate sum is some alpha in C_p. 
+#
+# Now: can you find T_1 such that alpha = 0? Or can you combine multiple projected zero-sums to cancel the third coordinate?
+#
+# Key idea: from 4p-2 elements over C_p^2, you can extract MULTIPLE short zero-sums (not just one). After extracting one of length <= p, remainder >= 3p-2, so you can extract another. You get at least 2 short C_p^2-zero-sums with residual third coordinates alpha_1, alpha_2. If alpha_1 = -alpha_2, their union is a C_p^3-zero-sum of length <= 2p. If alpha_1 = 0 or alpha_2 = 0, done directly.
+#
+# Can you always find one with alpha = 0 among enough extracted zero-sums? This is the question.
+#
+# ### Strategy B: Fiber decomposition over C_p
+#
+# Project onto one coordinate pi: C_p^3 -> C_p. Elements split into fibers F_0, F_1, ..., F_{p-1} where F_i = {elements with first coordinate i}. Each fiber projects to C_p^2.
+#
+# Total |S| = 4p-2 elements across p fibers. By pigeonhole, some fiber has >= ceil((4p-2)/p) = 4 elements (for p >= 3).
+#
+# For a zero-sum of length <= p in C_p^3: need first coordinates to sum to 0 mod p AND remaining C_p^2-coordinates to sum to 0.
+#
+# Explore: pick elements from fibers whose indices sum to 0 mod p (using EGZ on the first coordinate), then check if the C_p^2-components can be made to sum to 0.
+#
+# ### Strategy C: Induction on rank
+#
+# We know eta(C_p) = p and eta(C_p^2) = 3p-2. Is there a general formula or inductive bound?
+#
+# If eta(C_p^{r+1}) <= eta(C_p^r) + p - 1, then:
+# - eta(C_p) = p
+# - eta(C_p^2) <= 2p - 1... but actually eta(C_p^2) = 3p-2 > 2p-1.
+#
+# So simple induction doesn't give the right constant. The jump from rank 1 to rank 2 is not just +(p-1). But maybe there's a different inductive structure.
+#
+# ### Strategy D: Use the additive structure directly
+#
+# In C_p^3, consider the sequence as 4p-2 vectors in F_p^3. A zero-sum of length <= p means: find a subset of size <= p that sums to the zero vector.
+#
+# By Chevalley-Warning or combinatorial Nullstellensatz, can you prove such a subset must exist when you have 4p-2 vectors?
+#
+# The polynomial method: the number of elements is 4p-2 > 3(p-1) = 3p-3. Note that 3(p-1) is the "critical" threshold in many additive combinatorics results over F_p^3.
+#
+# ## Starting Point
+#
+# Begin with Strategy A (project and lift). It uses the known value eta(C_p^2) = 3p-2 directly and reduces the problem to controlling one residual coordinate. This is the most concrete path.
+#
+# Attempt the proof now. Do not search. Do math.
+#

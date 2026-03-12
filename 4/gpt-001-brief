@@ -1,0 +1,58 @@
+# Research Briefing
+
+**Goal:** Survey the current state of knowledge on Davenport constants, η constants, and related zero-sum invariants for finite abelian groups. Identify an open question or gap where you believe you can make progress. Formulate a precise conjecture and attempt to prove it.
+
+---
+
+### Round 1  (12:47)
+
+In this first round I did a rapid literature sweep for results on Davenport-type invariants (D(G), η(G), s(G)) and focused on the rank-3 case C_p^3 and the specific conjecture η(C_p^3)=7p−6; I located several relevant papers (Fan–Gao–Wang–Zhong–Zhuang, Luo, Grynkiewicz, a Gao-style generalization, and a recent preprint on weighted variants) but did not yet find a clear, up-to-date survey that compiles best-known bounds for rank ≥3, so the landscape remains a bit fuzzy. I also ran a tiny computational sanity check under a very restrictive model (squarefree, nonzero sequences only), which matched the p=2 target but gave a far-too-small lower bound for p=3 — this was expected because extremal constructions for η typically require high multiplicities, so the restricted search cannot confirm the conjecture. The concrete blockers are (a) the combinatorial complexity introduced by multiplicities (search space explodes), (b) existing inverse-structure theorems are technical and mostly treat rank 2 or require extra hypotheses (so they don’t immediately yield a rank-3 proof), and (c) I need a sharper plan either to force multiplicity constraints in extremal sequences (a new structural lemma) or to run a symmetry-reduced ILP/SAT search for small primes to gather solid data. Next actions are: dig into Geroldinger/Gao surveys and Schmid–Zhuang/Luo proofs to extract transferrable lemmas, design an ILP/SAT search that allows multiplicities but uses group symmetries to prune, and attempt to prove a local inverse lemma for C_p^3 that bounds allowed multiplicities in any putative extremal sequence; no rigorous proof yet, just a clearer targeted plan. Vibe check: (yellow) = working but unclear if productive.
+
+**Cost so far: $0.10** | Tokens: 41,299 in / 2,886 out
+
+### Round 2  (12:48)
+
+Goal: understand zero-sum invariants (Davenport, η, etc.) for finite abelian groups and find a gap to prove something new. This round focused narrowly on the conjectured extremal construction for η(C_p^3): take the seven nonzero 0/1-vectors in C_p^3 and give each multiplicity p−1, and test whether that multiset has no nonempty zero-sum subsequence of length ≤ p (which would yield the lower bound η(C_p^3) ≥ 7p−6). I performed a literature check and then an exact computational verification for the first nontrivial prime p=3, using dynamic programming/backtracking over multiplicities; the multiset with each nonzero vector repeated twice has length 14 and indeed admits no zero-sum subsequence of length 1,2, or 3, so η(C_3^3) ≥ 15, consistent with the conjecture. The next concrete task is to convert this verified small case into a clean, general combinatorial proof that the same construction is short-zero-sum-free for all primes p (which would give the desired general lower bound); that step looks plausible but may require a new counting/linear-algebraic argument rather than brute force. Vibe check: (yellow) = working but unclear if productive.
+
+**Cost so far: $0.15** | Tokens: 66,588 in / 4,365 out
+
+### Round 3  (12:48)
+
+In this round you produced a concrete combinatorial construction in the 3‑dimensional vector group C_p^3 (take every nonzero 0/1 vector with multiplicity p−1) and proved by a short coordinate‑counting argument that no nonempty subsequence of length ≤ p can sum to zero, so the η invariant satisfies η(C_p^3) ≥ 7p−6; the proof reduces to looking at the total number M of 1’s across coordinates, noting M≡0 (mod p) and ruling out M=p,2p,3p using bounds on multiplicities and Hamming weights. This is a clear, elementary lower bound and the natural next steps are to test small primes computationally to see if the bound is tight (i.e., whether η(C_p^3)=7p−6) or to find matching upper‑bound arguments; overall this is solid progress and worth continuing. (green)
+
+**Cost so far: $0.18** | Tokens: 84,886 in / 6,252 out
+
+### Round 4  (12:49)
+
+This round made concrete progress on the small-case evidence for a conjecture about short zero-sum thresholds: I computed by brute force that η(C2^3)=8, meaning any sequence of 8 elements from the 3-dimensional vector space over F2 must contain a nonempty zero-sum subsequence of length ≤2, while the 7 nonzero vectors form an extremal example with no such short zero-sum; the search enumerated sequences (up to symmetry) and certified no length-8 counterexample exists. This verifies the candidate formula η(C_p^3)=7p−6 at p=2, and the next step is to test p=3 (where the formula predicts η=15) using a more scalable branch-and-bound search over multiplicity vectors rather than full sequence enumeration; that is doable but nontrivial, so while we have a solid base case and a clear plan, larger cases remain computationally and theoretically challenging. (yellow) = working but unclear if productive.
+
+**Cost so far: $0.23** | Tokens: 120,104 in / 7,432 out
+
+### Round 5  (12:50)
+
+We set out to survey zero-sum invariants (like the Davenport and η constants) for finite abelian groups and to find a gap where we could make progress; in this round a computational backtracking search in G = C3^3 produced a concrete short-zero-sum-free multiset of length 15 (support size 8, maximum multiplicity 2), which means η(C3^3) ≥ 16 and thus directly refutes the previously conjectured formula η(Cp^3) = 7p − 6 at p = 3 (since 7·3 − 6 = 15); this is a genuine constructive counterexample and real new data, and the immediate next task (requested by the verifier) is to decide whether any short-zero-sum-free sequence of length 16 exists — if not, we can conclude η(C3^3) = 16 and present either an explicit length-15 witness (which we already have) plus an infeasibility certificate for length 16, or else we would produce an explicit length-16 witness — I will now run a complete exact search/ILP to settle existence at length 16 and report the outcome. (green)
+
+**Cost so far: $0.33** | Tokens: 177,583 in / 10,265 out
+
+### Round 6  (12:51)
+
+We aimed to survey zero-sum invariants and then pin down η(G) for small groups; the worker produced concrete computational progress for G = C3^3 by an exact backtracking search that found an explicit multiset S of length 16 with no zero-sum subsequence of length 1, 2, or 3, so η(C3^3) ≥ 17 (the worker enumerated all relevant short patterns and verified S by checking all 1-,2-,3-term subsequences); however the same search for length 17 hit an imposed node limit and returned “unknown,” so there is no certificate yet that 17 is impossible (nor a witness of length 17), and this already shows the previous heuristic/conjecture 7p−6 is false at p=3 by at least +2; sensible next moves are (a) scale up the search with symmetry-based reductions and stronger pruning/branching heuristics or (b) switch to a structural combinatorial proof that rules out length-17 short-zero-sum-free sequences in C3^3 (the evaluator rightly flagged that the project is currently “spinning” unless we commit to a specific proof step or precisely diagnose the search bottleneck—namely the huge symmetry-reduced search space and lack of a good invariant to prune branches), so my honest assessment: vibe check: (yellow) = working but unclear if productive.
+
+**Cost so far: $0.44** | Tokens: 247,698 in / 12,849 out
+
+### Round 7  (12:53)
+
+I attempted to decide whether there is a zero-sum-free multiset of length 17 in G = C3^3 (which would settle η(C3^3)), by modeling multiplicities c_g for each group element and forbidding all zero-sum subsequences of sizes 1–3 (158 patterns), then backtracking with a global cap c_g ≤ 2 to reduce branching (this cap matches known extremals). The search hit a node/time limit (≈2.5M nodes, 30s) and returned UNKNOWN for L=17, so I cannot yet certify existence or nonexistence of a witness at length 17; the precise blocker is combinatorial explosion because the current pruning (checking completed forbidden patterns) is too local and only detects contradictions late in the assignment. I proposed a concrete stronger pruning invariant — maintain the set of achievable 1- and 2-term sums during partial assignment so that any potential 3-term zero-sum (x+y+z=0) can be detected as soon as x and y are forced to cover −z — which should prune much earlier and likely decide L=17 efficiently, but I have not yet implemented or verified this improvement; the evaluator flagged the current state as spinning because no new invariant was produced or tested. Status: clear diagnosis and a concrete next algorithmic move, but no decisive result yet (yellow)
+
+**Cost so far: $0.58** | Tokens: 328,879 in / 15,528 out
+
+### Round 8  (12:54)
+
+Goal was to pin down zero-sum invariants for small groups—specifically to decide whether a length-17 “short-zero-sum-free” multiset exists in the group C3^3 (this would determine η(C3^3)); I implemented a promising search that incrementally builds multisets with multiplicities in {0,1,2} and uses pair-sum pruning (if −z is already a pair-sum, adding z would create a 3-term zero-sum) to cut the search dramatically, and with that I already have explicit short-zero-sum-free examples of lengths 15 and 16 (so η(C3^3) ≥ 17, which refutes the original conjecture), but the run that would decide the crucial length-17 case cannot be executed because the compute sandbox is misconfigured—attempting even a basic import like collections triggers “ImportError: Module '_io' is not allowed in sandbox,” so I cannot produce either a length-17 witness or an infeasibility certificate right now; the immediate next step is to rewrite the search to avoid all imports and re-run it (or run the code in a properly configured environment) to settle L=17, but until the environment is fixed this key decision is blocked. Vibe check: (yellow) = working but unclear if productive.
+
+**Cost so far: $0.72** | Tokens: 423,334 in / 18,589 out
+
+---
+
+**ABORTED by evaluator at turn 8.** Total cost: $0.72
+

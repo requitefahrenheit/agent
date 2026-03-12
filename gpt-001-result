@@ -1,0 +1,14 @@
+# Research Result
+
+**Goal:** Survey the current state of knowledge on Davenport constants, η constants, and related zero-sum invariants for finite abelian groups. Identify an open question or gap where you believe you can make progress. Formulate a precise conjecture and attempt to prove it.
+**Arch:** gpt
+**Turns:** 4
+**Cost:** $0.2749
+
+## Log
+
+
+[Turn 1] The worker produced a broad literature summary and restated the target conjecture \(\eta(C_p^3)=7p-6\) but added no new lemma, obstruction, or computed evidence. Approaches tried so far: 0 proof attempts, 1 literature survey. No failure margins yet; Lakatos threshold not reached.
+[Turn 2] The worker produced genuine new progress: exact computation for \(p=2\) and \(p=3\), finding \(\eta(C_2^3)=8\) matches \(7p-6\) but \(\eta(C_3^3)=17\) contradicts it (off by +2). Approaches tried: 1 computational/exhaustive; conjecture falsified at \(p=3\). Lakatos threshold reached (global counterexample evidence); next action is compute \(p=5\) to infer the correct general behavior.
+[Turn 3] Turn 3 did not deliver the required \(p=5\) numeric value; it mostly restated that brute-force/DP times out and proposed a symmetry “direction profile” idea without executing it to completion. Approaches tried now: (1) exact exhaustive for \(p\le3\) succeeded; (2) attempted heuristic/DP for \(p=5\) timed out—no quantitative result/bound produced. Lakatos challenge remains active: conjecture already false at \(p=3\); we still need a concrete \(p=5\) computation or at least a certified lower/upper bound.
+[Turn 4] Turn 4 confirms a hard computational bottleneck for \(p=5\) within the environment and provides an uncompleted direction-based exact search that still times out; no new numeric bound/certified result was obtained. Approaches tried: (1) exact enumeration for \(p\le3\) succeeded; (2) several exact/heuristic backtracking/DP attempts for \(p=5\) failed due to runtime. Lakatos: conjecture already falsified at \(p=3\); without either external solver access or new pruning lemma actually proved+implemented, progress is blocked.

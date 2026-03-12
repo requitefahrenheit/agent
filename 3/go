@@ -1,0 +1,3 @@
+export ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY
+
+python agent.py --prove goal --seed seed --arch claude --budget 20

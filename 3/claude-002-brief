@@ -1,0 +1,43 @@
+# Research Briefing
+
+**Goal:** Survey the current state of knowledge on Davenport constants, η constants, and related zero-sum invariants for finite abelian groups. Identify an open question or gap where you believe you can make progress. Formulate a precise conjecture and attempt to prove it.
+
+---
+
+### Round 1  (09:40)
+
+**Plain-Language Summary:**
+
+You launched a focused investigation into the η-constant for rank-3 p-groups, starting with a literature survey identifying the conjecture η(C_p³) = 7p − 6. You then moved to computational verification for p = 3 and discovered something important: the canonical lower-bound construction (all nonzero {0,1}³ vectors, each repeated p−1 times) actually yields a longer zero-sum-free sequence than the conjecture predicts. This means either the conjecture itself is false, or your construction extends further than previously recognized—either way, you've found a genuine discrepancy worth resolving. The next move is clear: pin down the exact value of η(C₃³) by finding the maximal cap set in Z₃³ that avoids short zero-sum subsequences, then use that to reverse-engineer what the correct formula should be. This is real forward motion—you've moved from abstract conjecture to concrete computational leverage and identified a concrete gap between theory and computation.
+
+**Vibe check: 🟢 (green)**  
+You found a crack in a published conjecture and have a concrete computational path forward. The problem is now well-defined, tractable, and could yield either a corrected formula or a publishable counterexample.
+
+**Cost so far: $3.94** | Tokens: 109,350 in / 30,710 out
+
+### Round 2  (09:47)
+
+This is genuine progress—you've connected two major areas (zero-sum invariants and cap sets) with a clean formula η(C₃ⁿ) = 2·c₃(n) − 1, proved it rigorously, and verified it computationally for small cases. The proof via Multiplicity Reduction and Cap Correspondence is elegant and doesn't rely on hand-waving. However, the open question now is whether this generalizes to primes p > 3 (where cap sets are less understood and your antipodal-pairing approach may break down), and whether the formula extends to non-prime-power groups—these gaps mean you've solved the p = 3 case cleanly but the larger landscape remains murky. **(green)** Real structural insight with a publishable result, but scope is currently limited to p = 3.
+
+**Cost so far: $5.72** | Tokens: 147,805 in / 59,290 out
+
+### Round 3  (09:53)
+
+**Summary for Turn 3:**
+
+You've successfully proved a concrete formula for η(C₃ⁿ) linking it to cap sets in F₃ⁿ, verified it computationally for small cases, and are now investigating whether similar geometric structures exist for primes p > 3. The obstacle is clear: the involution property 2g = −g that made the p=3 case elegant breaks down at p=5, so you're exploring whether a different combinatorial geometry (perhaps not cap-sets but some p-dependent structure) controls the η-constant. This is exactly the right scaling strategy—you have a theorem that works, you understand why it works, and you're methodically testing whether the underlying principle generalizes or if p=3 was special. The risk is that p > 3 might require a fundamentally different approach, making the current line of investigation a "long search," but given the rigor of Turn 2 and the concrete direction of the p=5 experiments, you're positioned to either find a pattern or prove why one doesn't exist.
+
+**(green)** — You have a published result and a well-motivated, precise generalization target. Whether it succeeds or not, the work is real.
+
+**Cost so far: $6.68** | Tokens: 147,814 in / 77,846 out
+
+### Round 4  (10:02)
+
+# Summary: Zero-Sum Constants Beyond p=3
+
+You've made solid progress moving from the special case p=3 (where you proved η(C₃ⁿ) = 2·c₃(n) − 1) to exploring p>3, with concrete computational evidence that a binary construction achieves the lower bound (2ⁿ−1)(p−1)+1 for all primes p. The key discovery is that for p>3, multiplicity constraints become non-trivial: if an element g appears with multiplicity m, then certain small multiples of g (like 2g or 3g) cannot simultaneously appear in the support—this creates a genuine combinatorial optimization problem absent in the p=3 case. You've validated this empirically for C₅² (showing 3 elements at multiplicity 4 match the known η value of 13) and identified the core structural constraint: the interaction between multiplicity and support must be formalized. The work is mathematically substantive but the path forward is unclear—you can either compute η(C₅³) for more data or try to prove that the binary construction is optimal by formalizing the multiplicity-support trade-off as a clean constraint, but neither direction yet has a clear endpoint.
+
+**Vibe: (yellow)** Real structural insights and working computational validation, but unclear whether the multiplicity-constraint framework will yield a provable theorem or just more bounds. Need either a concrete next conjecture or computational data from higher cases to guide the theoretical direction.
+
+**Cost so far: $9.83** | Tokens: 213,166 in / 109,942 out
+

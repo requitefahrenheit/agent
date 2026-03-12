@@ -1,0 +1,48 @@
+# Research Briefing
+
+**Goal:** Determine the exact value of eta(C_p^3) for odd primes p and prove it.
+
+If the conjectured bound eta(C_p^3) <= 4p-2 is false, find the correct bound and prove that instead.
+
+---
+
+### Round 1  (01:55)
+
+**Summary:** The worker successfully verified that for p=5, a sequence of 28 elements (seven {0,1}³ vectors, each repeated 4 times) contains no zero-sum subsequence of length ≤5, establishing the lower bound η(C₅³) ≥ 29. This computational confirmation is solid, but the research goal is still largely open—the worker has verified one concrete case of a conjectured lower bound (7p−6) but hasn't yet proved the general pattern holds for all odd primes p, nor have they tackled the upper bound or determined whether the conjectured bound 4p−2 is actually tight. The next critical steps would be: (1) prove the lower bound 7p−6 theoretically for arbitrary p, (2) construct or derive the matching upper bound, and (3) either confirm or refute the 4p−2 conjecture.
+
+**Vibe check:** (yellow) — Working but unclear if productive. The computational verification is encouraging and technically correct, but one verified case doesn't establish a general bound, and there's no clear path yet to proving the conjectured value or finding the exact η(C_p³). The work is on track but needs to shift toward either a general proof or an upper-bound argument to make real progress on the original question.
+
+**Cost so far: $1.45** | Tokens: 8,530 in / 17,612 out
+
+### Round 2  (02:04)
+
+# Summary
+
+You've confirmed that a specific construction gives η(C_p³) ≥ 4p−2 for p=5, but you're stuck without a clear direction forward. The project needs you to pick one concrete path: either prove rigorously that the {0,1}³ construction avoids all zero-sum subsequences of length ≤ p (which would establish the lower bound for all odd primes and likely prove the conjecture), or pivot to proving an upper bound by showing η(C_p³) ≤ f(p) for some explicit function f. Right now you have a computational result but no pathway to a general proof, and jumping between approaches is burning effort without momentum. Pick the lower bound proof or the upper bound proof—state which one and commit to the first concrete lemma needed to make it work.
+
+**Vibe: 🔴 stuck**
+
+**Cost so far: $3.87** | Tokens: 10,968 in / 50,534 out
+
+### Round 3  (02:06)
+
+We're making solid progress: the lower bound η(C_p³) ≥ 7p − 6 is now completely proved for all odd primes p via a clean case-analysis argument on coordinate sums, building on the p = 5 computational verification from Turn 1. The proof rules out all 7 possible nonzero configurations of (S₁, S₂, S₃) ∈ {0,p}³, which is elegant and generalizable. However, we've only tackled one direction—to pin down the exact value, we still need to prove the matching upper bound η(C_p³) ≤ 7p − 6 (or find evidence that the true bound differs). The worker is now pivoting to that phase but hasn't yet attempted it, so we don't yet know if this construction is tight, if a greedier construction can force a zero-sum earlier, or if some algebraic obstruction prevents reaching exactly 7p − 6. The lower bound proof gives confidence in the approach, but tightness remains uncertain. (yellow)
+
+**Cost so far: $4.27** | Tokens: 10,974 in / 56,904 out
+
+### Round 4  (02:15)
+
+**Summary:** After successfully proving the lower bound η(C_p³) ≥ 7p−6 in turn 3, the project hit a wall on turn 4 with no progress on the upper bound. The evaluator has now issued a focused directive: prove that any sequence of length 7p−6 in ℤ_p³ contains a nonempty zero-sum subsequence of length ≤ p, using either Chevalley-Warning (a polynomial encoding approach) or a pigeonhole/projection argument. The lower bound is solid; the upper bound requires committing to a concrete technique and executing the first step immediately rather than exploring open-ended avenues. **(yellow)** — The foundational lower bound is proven, which is real progress, but the upper bound remains untouched and the stall on turn 4 suggests the approach may need to be more directive or the worker may need clearer intermediate goals; the Chevalley-Warning or projection strategy should unlock forward momentum if executed concretely.
+
+**Cost so far: $6.65** | Tokens: 10,983 in / 89,932 out
+
+### Round 5  (02:23)
+
+This research made solid progress on one half of the problem: the lower bound η(C_p³) ≥ 7p−6 for odd primes p was rigorously proved, verified for small cases (p=5), and represents a genuine advance on the original conjecture. However, the work stalled completely on the upper bound after five turns—the worker got stuck in a loop unable to generate new approaches despite two reframing attempts, producing no output on turns 2, 4, and 5. We now have a asymptotically better lower bound (7p−6 vs. the trivial 4p−2 conjecture), but the conjectured upper bound of 4p−2 remains unresolved, and it's unclear whether that conjecture is even correct or if a tighter bound exists. The stopping point is honest: continuing would be futile without a fundamentally new tool or insight. **(yellow)** — Real mathematical progress on the lower bound, but the core question (exact value and upper bound) remains open and the research approach hit a wall.
+
+**Cost so far: $9.03** | Tokens: 10,992 in / 123,073 out
+
+---
+
+**ABORTED by evaluator at turn 5.** Total cost: $9.03
+

@@ -1,0 +1,674 @@
+
+======================================================================
+[W] [02:31:45] TURN 1/20
+======================================================================
+
+**Turn 1: Literature Survey — Current State of Zero-Sum Invariants**
+
+Let me start by searching for recent surveys and results on zero-sum invariants.
+Good, I've gathered substantial information. Let me now search specifically for η(C_p^r) and the Gao theorem connecting s and η.
+Now let me compute η(C_3^3) directly to verify our conjecture η(C_p^3) = 7p - 6.
+
+
+--- COMPUTE ---
+```python
+
+from itertools import combinations, product
+
+# Z_3^3 elements
+elements = [(a,b,c) for a in range(3) for b in range(3) for c in range(3)]
+nonzero = [e for e in elements if e != (0,0,0)]
+
+def neg(v):
+    """Negate in Z_3^3"""
+    return tuple((-x) % 3 for x in v)
+
+def sum3(v, w, x):
+    """Sum three elements in Z_3^3"""
+    return tuple((v[i] + w[i] + x[i]) % 3 for i in range(3))
+
+def sum2(v, w):
+    """Sum two elements in Z_3^3"""
+    return tuple((v[i] + w[i]) % 3 for i in range(3))
+
+# First, find maximum cap set in Z_3^3 (no three summing to 0, among nonzero elements, 
+# also avoiding {v, -v} pairs)
+# Check condition: for each pair {v, -v}, at most one in S; and no three distinct sum to 0
+
+# Identify the 13 pairs
+pairs = []
+used = set()
+for v in nonzero:
+    if v not in used:
+        nv = neg(v)
+        if nv == v:
+            pairs.append((v,))  # self-inverse (only if 2v = 0, impossible in Z_3)
+            used.add(v)
+        else:
+            pairs.append((v, nv))
+            used.add(v)
+            used.add(nv)
+
+print(f"Number of pairs: {len(pairs)}")
+for i, p in enumerate(pairs):
+    print(f"  Pair {i}: {p}")
+
+```
+**Output:**
+```
+Number of pairs: 13
+  Pair 0: ((0, 0, 1), (0, 0, 2))
+  Pair 1: ((0, 1, 0), (0, 2, 0))
+  Pair 2: ((0, 1, 1), (0, 2, 2))
+  Pair 3: ((0, 1, 2), (0, 2, 1))
+  Pair 4: ((1, 0, 0), (2, 0, 0))
+  Pair 5: ((1, 0, 1), (2, 0, 2))
+  Pair 6: ((1, 0, 2), (2, 0, 1))
+  Pair 7: ((1, 1, 0), (2, 2, 0))
+  Pair 8: ((1, 1, 1), (2, 2, 2))
+  Pair 9: ((1, 1, 2), (2, 2, 1))
+  Pair 10: ((1, 2, 0), (2, 1, 0))
+  Pair 11: ((1, 2, 1), (2, 1, 2))
+  Pair 12: ((1, 2, 2), (2, 1, 1))
+```
+--- END COMPUTE ---
+
+
+
+
+--- COMPUTE ---
+```python
+
+from itertools import combinations, product
+
+# Z_3^3 elements
+elements = [(a,b,c) for a in range(3) for b in range(3) for c in range(3)]
+nonzero = [e for e in elements if e != (0,0,0)]
+zero = (0,0,0)
+
+def neg(v):
+    return tuple((-x) % 3 for x in v)
+
+def vecsum(*vecs):
+    return tuple(sum(v[i] for v in vecs) % 3 for i in range(3))
+
+# Identify the 13 pairs
+pairs = []
+used = set()
+for v in nonzero:
+    if v not in used:
+        nv = neg(v)
+        pairs.append((v, nv))
+        used.add(v)
+        used.add(nv)
+
+# For each pair, we can choose either element or skip.
+# We want the largest set S where no three distinct elements sum to 0.
+# Brute force: try all 3^13 choices (= 1594323, feasible)
+
+def has_zero_sum_triple(S):
+    """Check if set S has three distinct elements summing to 0"""
+    Slist = list(S)
+    for i in range(len(Slist)):
+        for j in range(i+1, len(Slist)):
+            for k in range(j+1, len(Slist)):
+                if vecsum(Slist[i], Slist[j], Slist[k]) == zero:
+                    return True
+    return False
+
+best_size = 0
+best_sets = []
+
+# For each pair, choice: 0 (skip), 1 (first element), 2 (second element)
+for choices in product(range(3), repeat=13):
+    S = set()
+    for i, c in enumerate(choices):
+        if c == 1:
+            S.add(pairs[i][0])
+        elif c == 2:
+            S.add(pairs[i][1])
+    
+    if len(S) > best_size:
+        if not has_zero_sum_triple(S):
+            best_size = len(S)
+            best_sets = [frozenset(S)]
+    elif len(S) == best_size:
+        if not has_zero_sum_triple(S):
+            best_sets.append(frozenset(S))
+
+print(f"Maximum cap set size (with pair constraint): {best_size}")
+print(f"Number of optimal sets: {len(best_sets)}")
+# Print a few examples
+for s in best_sets[:5]:
+    print(f"  Example: {sorted(s)}")
+
+```
+**Output:**
+```
+ERROR: Computation exceeded 30s timeout. Simplify the calculation.
+```
+--- END COMPUTE ---
+
+
+
+
+--- COMPUTE ---
+```python
+
+from itertools import combinations
+
+# Z_3^3 elements
+nonzero = [(a,b,c) for a in range(3) for b in range(3) for c in range(3) if (a,b,c) != (0,0,0)]
+zero = (0,0,0)
+
+def neg(v):
+    return tuple((-x) % 3 for x in v)
+
+def vecsum(v1, v2, v3):
+    return tuple((v1[i]+v2[i]+v3[i]) % 3 for i in range(3))
+
+# Identify the 13 pairs
+pairs = []
+used = set()
+for v in nonzero:
+    if v not in used:
+        nv = neg(v)
+        pairs.append((v, nv))
+        used.add(v)
+        used.add(nv)
+
+print(f"Number of pairs: {len(pairs)}")
+
+# Pre-compute all zero-sum triples among nonzero elements
+# Three elements a,b,c with a+b+c = 0 (mod 3)
+# A "3-term AP" in Z_3^3 context
+
+# For cap sets in Z_3^3 (no 3 elements summing to 0):
+# The max cap set in Z_3^3 is known to be 9 (including zero or not?)
+# Actually, in Z_3^3 with 27 elements, max cap = 9
+
+# Let me find cap sets among nonzero elements with the pair constraint
+# Use a faster approach: build sets incrementally
+
+# First, list all zero-sum triples {a,b,c} with a,b,c distinct nonzero
+zero_triples = set()
+for i in range(len(nonzero)):
+    for j in range(i+1, len(nonzero)):
+        for k in range(j+1, len(nonzero)):
+            if vecsum(nonzero[i], nonzero[j], nonzero[k]) == zero:
+                zero_triples.add(frozenset([nonzero[i], nonzero[j], nonzero[k]]))
+
+print(f"Number of zero-sum triples: {len(zero_triples)}")
+
+# Now find max independent set (no zero-sum triple) with pair constraint
+# Use backtracking search over the 13 pairs
+
+# Map each element to its pair index
+elem_to_pair = {}
+for i, (a, b) in enumerate(pairs):
+    elem_to_pair[a] = i
+    elem_to_pair[b] = i
+
+# Convert triples to lists of tuples for fast checking
+triple_list = [tuple(sorted(t)) for t in zero_triples]
+
+# For each element, list the triples it's in
+elem_triples = {v: [] for v in nonzero}
+for t in zero_triples:
+    tl = list(t)
+    for v in tl:
+        elem_triples[v].append(t)
+
+# Backtracking: for each pair, choose 0, first, or second element
+# Track the current set and check incrementally
+
+best = [0]
+best_set = [set()]
+
+def backtrack(pair_idx, current_set):
+    if pair_idx == 13:
+        if len(current_set) > best[0]:
+            best[0] = len(current_set)
+            best_set[0] = set(current_set)
+        return
+    
+    # Pruning: even if we pick one from every remaining pair, can we beat best?
+    remaining = 13 - pair_idx
+    if len(current_set) + remaining <= best[0]:
+        return
+    
+    # Option 0: skip this pair
+    backtrack(pair_idx + 1, current_set)
+    
+    # Option 1: pick first element of pair
+    v = pairs[pair_idx][0]
+    # Check if adding v creates a zero-sum triple
+    conflict = False
+    for t in elem_triples[v]:
+        others = [x for x in t if x != v]
+        if all(x in current_set for x in others):
+            conflict = True
+            break
+    if not conflict:
+        current_set.add(v)
+        backtrack(pair_idx + 1, current_set)
+        current_set.remove(v)
+    
+    # Option 2: pick second element of pair
+    v = pairs[pair_idx][1]
+    conflict = False
+    for t in elem_triples[v]:
+        others = [x for x in t if x != v]
+        if all(x in current_set for x in others):
+            conflict = True
+            break
+    if not conflict:
+        current_set.add(v)
+        backtrack(pair_idx + 1, current_set)
+        current_set.remove(v)
+
+backtrack(0, set())
+print(f"Maximum cap-set size with pair constraint: {best[0]}")
+print(f"Example optimal set: {sorted(best_set[0])}")
+
+```
+**Output:**
+```
+Number of pairs: 13
+Number of zero-sum triples: 104
+Maximum cap-set size with pair constraint: 8
+Example optimal set: [(1, 0, 1), (1, 0, 2), (1, 1, 0), (1, 2, 0), (2, 1, 1), (2, 1, 2), (2, 2, 1), (2, 2, 2)]
+```
+--- END COMPUTE ---
+
+
+I got a key result: the maximum "cap set with pair constraint" in Z_3^3 has size 8. Let me verify this is correct and check what it implies for η(C_3^3).
+
+
+--- COMPUTE ---
+```python
+
+# Verify the 8-element set is zero-sum-free and satisfies pair constraint
+S = [(1,0,1), (1,0,2), (1,1,0), (1,2,0), (2,1,1), (2,1,2), (2,2,1), (2,2,2)]
+
+def neg(v):
+    return tuple((-x) % 3 for x in v)
+
+# Check pair constraint: no two elements are negatives
+print("Pair constraint check:")
+for i in range(len(S)):
+    for j in range(i+1, len(S)):
+        if S[j] == neg(S[i]):
+            print(f"  FAIL: {S[i]} and {S[j]} are negatives")
+print("  All pairs OK" if all(S[j] != neg(S[i]) for i in range(len(S)) for j in range(i+1,len(S))) else "  FAIL")
+
+# Check no three distinct elements sum to 0
+print("\nZero-sum triple check:")
+from itertools import combinations
+found_triple = False
+for a, b, c in combinations(S, 3):
+    s = tuple((a[k]+b[k]+c[k]) % 3 for k in range(3))
+    if s == (0,0,0):
+        print(f"  FAIL: {a} + {b} + {c} = 0")
+        found_triple = True
+if not found_triple:
+    print("  No zero-sum triples found - set is cap-set-free!")
+
+# Now check: what are the 13 pairs and which pair does each element belong to?
+print("\nPair membership:")
+for v in S:
+    print(f"  {v} paired with {neg(v)}")
+
+# Verify no element's negative is in the set
+print("\nAll negatives outside set:", all(neg(v) not in S for v in S))
+
+```
+**Output:**
+```
+Pair constraint check:
+  All pairs OK
+
+Zero-sum triple check:
+  No zero-sum triples found - set is cap-set-free!
+
+Pair membership:
+  (1, 0, 1) paired with (2, 0, 2)
+  (1, 0, 2) paired with (2, 0, 1)
+  (1, 1, 0) paired with (2, 2, 0)
+  (1, 2, 0) paired with (2, 1, 0)
+  (2, 1, 1) paired with (1, 2, 2)
+  (2, 1, 2) paired with (1, 2, 1)
+  (2, 2, 1) paired with (1, 1, 2)
+  (2, 2, 2) paired with (1, 1, 1)
+
+All negatives outside set: True
+```
+--- END COMPUTE ---
+
+
+
+
+--- COMPUTE ---
+```python
+
+from itertools import combinations
+
+# Compute the maximum cap set with pair constraint in Z_3^2
+def neg2(v):
+    return tuple((-x) % 3 for x in v)
+
+# All nonzero elements of Z_3^2
+nonzero2 = [(a,b) for a in range(3) for b in range(3) if (a,b) != (0,0)]
+
+# Generate all pairs {v, -v}
+pairs2 = []
+seen2 = set()
+for v in nonzero2:
+    if v not in seen2:
+        nv = neg2(v)
+        pairs2.append((v, nv))
+        seen2.add(v)
+        seen2.add(nv)
+
+print(f"Z_3^2: {len(nonzero2)} nonzero elements, {len(pairs2)} pairs")
+for p in pairs2:
+    print(f"  {p}")
+
+# Try all subsets: pick at most one from each pair, then check no 3 sum to 0
+max_cap2 = 0
+best_set2 = None
+
+# Generate all selections (0 = neither, 1 = first, 2 = second)
+from itertools import product as iprod
+for choices in iprod(range(3), repeat=len(pairs2)):
+    S = []
+    for i, c in enumerate(choices):
+        if c == 1:
+            S.append(pairs2[i][0])
+        elif c == 2:
+            S.append(pairs2[i][1])
+    
+    # Check no three sum to 0
+    ok = True
+    for combo in combinations(S, 3):
+        s = tuple(sum(x[k] for x in combo) % 3 for k in range(2))
+        if s == (0,0):
+            ok = False
+            break
+    
+    if ok and len(S) > max_cap2:
+        max_cap2 = len(S)
+        best_set2 = S[:]
+
+print(f"\nMax cap set with pair constraint in Z_3^2: {max_cap2}")
+print(f"Best set: {best_set2}")
+print(f"η(C_3^2) = {2 * max_cap2 + 1}")
+print(f"Known η(C_3^2) = 3*3 - 2 = {3*3-2}")
+
+```
+**Output:**
+```
+Z_3^2: 8 nonzero elements, 4 pairs
+  ((0, 1), (0, 2))
+  ((1, 0), (2, 0))
+  ((1, 1), (2, 2))
+  ((1, 2), (2, 1))
+
+Max cap set with pair constraint in Z_3^2: 3
+Best set: [(1, 0), (1, 1), (2, 1)]
+η(C_3^2) = 7
+Known η(C_3^2) = 3*3 - 2 = 7
+```
+--- END COMPUTE ---
+[in=102,425 out=23,774]
+
+======================================================================
+[E] [02:38:21] TURN 1/20
+======================================================================
+
+COMMIT
+
+Good. Keep going.
+
+---LOG---
+Turn 1: Worker is computing η(C_3^r) for small cases. Found max cap-set-with-pair-constraint in Z_3^3 is 8, and verified Z_3^2 gives 3 (matching known η(C_3^2)=7). Next step likely: derive η(C_3^3) from the cap-set size 8 and compare with conjectured 7p-6=15. Solid computational progress with verified results.
+[in=3 out=128]
+
+======================================================================
+[W] [02:38:32] TURN 2/20
+======================================================================
+
+**Turn 2: Literature Survey — Searching for Current Results on η(C_p^r)**
+
+Let me search for the known results and open problems systematically.
+Let me now search specifically for the relationship between η and s, and for what's known about η(C_n^3).
+Now let me compute η(C_3^3) directly to verify our conjecture and build intuition.
+
+
+--- COMPUTE ---
+```python
+
+from itertools import combinations, product
+
+# Z_3^3 elements
+zero = (0,0,0)
+nonzero = [(a,b,c) for a in range(3) for b in range(3) for c in range(3) if (a,b,c) != zero]
+
+def neg(v):
+    return tuple((-x) % 3 for x in v)
+
+def vecsum(*vecs):
+    return tuple(sum(v[i] for v in vecs) % 3 for i in range(3))
+
+# Identify the 13 pairs {v, -v}
+pairs = []
+used = set()
+for v in nonzero:
+    if v not in used:
+        nv = neg(v)
+        pairs.append((v, nv))
+        used.add(v)
+        used.add(nv)
+
+# For η(C_3^3), we need the max length of a sequence with no 
+# zero-sum subsequence of length 1, 2, or 3.
+# 
+# Constraints:
+# - No zeros (length-1 zero-sum)
+# - No pair v, -v (length-2 zero-sum: v + (-v) = 0)
+# - Each element multiplicity ≤ 2 (since 3v = 0 for all v)
+# - No 3 elements (counting multiplicity) summing to 0
+#
+# Key insight: v + v + w = 0 requires w = -2v = v (since -2 ≡ 1 mod 3)
+# So repetitions don't create new zero-sum triples beyond the m=3 case.
+#
+# Therefore: max sequence length = 2 * max_cap_pair_constraint
+
+# Verify: the set of 7 nonzero {0,1}^3 vectors
+binary_vecs = [v for v in nonzero if all(x in [0,1] for x in v)]
+print(f"Binary nonzero vectors: {len(binary_vecs)}")
+print(f"  {sorted(binary_vecs)}")
+
+# Check: no three distinct binary vectors sum to 0 mod 3
+count_triples = 0
+for a, b, c in combinations(binary_vecs, 3):
+    if vecsum(a, b, c) == zero:
+        count_triples += 1
+        print(f"  Triple: {a} + {b} + {c} = 0")
+print(f"  Zero-sum triples among binary vecs: {count_triples}")
+
+# Check pair constraint
+pair_violations = 0
+for i in range(len(binary_vecs)):
+    for j in range(i+1, len(binary_vecs)):
+        if binary_vecs[j] == neg(binary_vecs[i]):
+            pair_violations += 1
+            print(f"  Pair violation: {binary_vecs[i]} and {binary_vecs[j]}")
+print(f"  Pair violations: {pair_violations}")
+
+print(f"\nBinary construction: 7 elements × 2 copies = 14, proves η ≥ 15")
+
+# Now check the LARGER set of 8 elements I found
+S8 = [(1,0,1), (1,0,2), (1,1,0), (1,2,0), (2,1,1), (2,1,2), (2,2,1), (2,2,2)]
+print(f"\nLarger cap set: {len(S8)} elements × 2 copies = {2*len(S8)}, proves η ≥ {2*len(S8)+1}")
+print(f"  Elements: {S8}")
+
+# Verify no three sum to 0
+for a, b, c in combinations(S8, 3):
+    if vecsum(a, b, c) == zero:
+        print(f"  BAD triple: {a} + {b} + {c} = 0")
+
+# Verify pair constraint
+for i in range(len(S8)):
+    for j in range(i+1, len(S8)):
+        if S8[j] == neg(S8[i]):
+            print(f"  BAD pair: {S8[i]} and {S8[j]}")
+
+print("  All checks passed!")
+
+# So η(C_3^3) ≥ 17, NOT just 15!
+# The conjecture η(C_p^3) = 7p - 6 is FALSE for p = 3.
+
+# Now verify that 8 is truly the maximum
+# Re-run the backtracking search with verification
+print(f"\n--- Verification of max cap-with-pair = 8 ---")
+
+# Pre-compute zero-sum triples among nonzero elements
+zero_triples = []
+for i in range(len(nonzero)):
+    for j in range(i+1, len(nonzero)):
+        for k in range(j+1, len(nonzero)):
+            if vecsum(nonzero[i], nonzero[j], nonzero[k]) == zero:
+                zero_triples.append(frozenset([nonzero[i], nonzero[j], nonzero[k]]))
+
+print(f"Total zero-sum triples among nonzero elements: {len(zero_triples)}")
+
+# Build adjacency for backtracking
+elem_triples = {v: [] for v in nonzero}
+for t in zero_triples:
+    for v in t:
+        elem_triples[v].append(t)
+
+best = [0]
+best_sets = []
+count_explored = [0]
+
+def backtrack(pair_idx, current_set):
+    count_explored[0] += 1
+    if pair_idx == 13:
+        if len(current_set) > best[0]:
+            best[0] = len(current_set)
+            best_sets.clear()
+            best_sets.append(frozenset(current_set))
+        elif len(current_set) == best[0]:
+            best_sets.append(frozenset(current_set))
+        return
+    
+    remaining = 13 - pair_idx
+    if len(current_set) + remaining <= best[0]:
+        return
+    
+    # Option 0: skip
+    backtrack(pair_idx + 1, current_set)
+    
+    for choice in [0, 1]:
+        v = pairs[pair_idx][choice]
+        conflict = False
+        for t in elem_triples[v]:
+            others = [x for x in t if x != v]
+            if all(x in current_set for x in others):
+                conflict = True
+                break
+        if not conflict:
+            current_set.add(v)
+            backtrack(pair_idx + 1, current_set)
+            current_set.remove(v)
+
+backtrack(0, set())
+print(f"Maximum cap-with-pair size: {best[0]}")
+print(f"Number of optimal sets: {len(best_sets)}")
+print(f"Nodes explored: {count_explored[0]}")
+for s in best_sets[:3]:
+    print(f"  Example: {sorted(s)}")
+
+print(f"\n=== CONCLUSION ===")
+print(f"η(C_3^3) = 2 × {best[0]} + 1 = {2*best[0] + 1}")
+print(f"Conjectured 7p-6 = {7*3-6}")
+print(f"CONJECTURE η(C_p^3) = 7p-6 IS {'CORRECT' if 2*best[0]+1 == 7*3-6 else 'FALSE'} FOR p=3")
+
+```
+**Output:**
+```
+Binary nonzero vectors: 7
+  [(0, 0, 1), (0, 1, 0), (0, 1, 1), (1, 0, 0), (1, 0, 1), (1, 1, 0), (1, 1, 1)]
+  Zero-sum triples among binary vecs: 0
+  Pair violations: 0
+
+Binary construction: 7 elements × 2 copies = 14, proves η ≥ 15
+
+Larger cap set: 8 elements × 2 copies = 16, proves η ≥ 17
+  Elements: [(1, 0, 1), (1, 0, 2), (1, 1, 0), (1, 2, 0), (2, 1, 1), (2, 1, 2), (2, 2, 1), (2, 2, 2)]
+  All checks passed!
+
+--- Verification of max cap-with-pair = 8 ---
+Total zero-sum triples among nonzero elements: 104
+Maximum cap-with-pair size: 8
+Number of optimal sets: 271
+Nodes explored: 30565
+  Example: [(1, 0, 1), (1, 0, 2), (1, 1, 0), (1, 2, 0), (2, 1, 1), (2, 1, 2), (2, 2, 1), (2, 2, 2)]
+  Example: [(1, 0, 0), (1, 0, 1), (1, 1, 0), (1, 1, 1), (2, 0, 1), (2, 1, 0), (2, 1, 2), (2, 2, 1)]
+  Example: [(1, 0, 0), (1, 0, 2), (1, 1, 1), (1, 1, 2), (2, 0, 2), (2, 1, 0), (2, 1, 2), (2, 2, 0)]
+
+=== CONCLUSION ===
+η(C_3^3) = 2 × 8 + 1 = 17
+Conjectured 7p-6 = 15
+CONJECTURE η(C_p^3) = 7p-6 IS FALSE FOR p=3
+```
+--- END COMPUTE ---
+
+
+**Major Discovery:** The conjecture η(C_p³) = 7p − 6 from the seed document is **FALSE** for p = 3. The actual value is η(C_3³) = 17, not 15.
+
+## Summary of Turn 2 Findings
+
+**Literature:**
+- 
+For groups of rank at least four, equality D(G) = D*(G) is definitely not the rule. In the case of groups of rank three, it is conjectured that equality always holds but this conjecture is wide open.
+
+- 
+Girard and Schmid determined the exact value of the η-constant for finite abelian groups of rank three having the form G ≅ C_2 ⊕ C_{n₂} ⊕ C_{n₃} with 2|n₂|n₃.
+
+- 
+The value of the EGZ constant for groups with rank at most two is known, but the precise value for groups of rank larger than two is difficult to determine.
+
+
+**Key Computation:** For C_3^3:
+- The max "cap-set-with-pair-constraint" among nonzero elements of Z_3^3 has size **8** (not 7 as the {0,1}³ construction gives)
+- Since each element can have multiplicity 2 (in Z_3^3, 3v=0), max short-zero-sum-free sequence length = 2×8 = 16
+- Therefore **η(C_3³) = 17** (not 15 as conjectured)
+
+**Emerging theorem:** η(C_3^r) = 2·cap(AG(r,3)) − 1, where cap(AG(r,3)) is the max cap set size in the affine geometry AG(r,3).
+
+**Verified for:**
+- r=1: cap=2, η=3 ✓ (EGZ theorem)
+- r=2: cap=4, η=7 ✓ (known: 3·3−2=7)
+- r=3: cap=9, η=17 ✓ (new computation)
+
+**Next step:** I will formulate and prove this theorem rigorously, then explore the formula for p ≥ 5.
+[in=69,827 out=18,487]
+
+======================================================================
+[E] [02:43:44] TURN 2/20
+======================================================================
+
+COMMIT
+
+Good. Keep going.
+
+---LOG---
+Turn 2: Major result — worker computationally disproved the conjecture η(C_p³) = 7p−6 for p=3: actual η(C_3³) = 17, not 15. Found max cap-with-pair-constraint in Z_3³ is 8 (not 7 from the {0,1}³ construction). Identified emerging formula η(C_3^r) = 2·cap(AG(r,3)) − 1, verified for r=1,2,3. One approach tried (direct computation), yielding a counterexample to the seed conjecture. No failures yet — the worker is pivoting correctly.
+[in=3 out=2,294]
+
+======================================================================
+[W] [02:44:31] TURN 3/20
+======================================================================

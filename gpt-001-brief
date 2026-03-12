@@ -1,0 +1,34 @@
+# Research Briefing
+
+**Goal:** Survey the current state of knowledge on Davenport constants, η constants, and related zero-sum invariants for finite abelian groups. Identify an open question or gap where you believe you can make progress. Formulate a precise conjecture and attempt to prove it.
+
+---
+
+### Round 1  (16:46)
+
+In this first round I collected recent literature showing that zero-sum invariants for finite abelian groups are well understood in rank ≤2 but that rank 3 (especially for invariants like η(G) and s(G)) remains a major open frontier; papers of Girard–Schmid give exact η and some s-values for structured rank‑3 families (notably those with a C2 factor), while recent work on the Davenport constant (e.g. Biswas–Mazumdar) shows the classical “1+Σ(n_i−1)” formula fails in general but holds for certain families—useful techniques include rank reduction and inductive arguments—and there are clean multiwise identities that can guide computations. The worker restated a concrete conjecture (η(C_p^3)=7p−6) but produced no new lemmas or computational evidence; an evaluator therefore instructed us to stop further literature searching and instead run exact computations (exhaustive search or integer linear programming) to determine η(C_p^3) for p=2,3,5 and compare to 7p−6 as a first empirical test before attempting a proof. Next steps are to implement those exact searches and, depending on outcomes, try to extend patterns to a proof strategy (e.g., inductive or combinatorial structure lemmas), but so far we only have the survey and a concrete computational task—not yet the computations or any proof progress. (yellow) = working but unclear if productive.
+
+**Cost so far: $0.04** | Tokens: 12,960 in / 1,484 out
+
+### Round 2  (16:48)
+
+I ran exact computations for the Davenport-type invariant η(G) on the 3-dimensional p-torus G = C_p^3 (η = the smallest length forcing a nonempty zero-sum subsequence of length ≤ p), using a branch-and-bound search over multiplicities: for p=2 I found η(C_2^3)=8 (which matches the previously-suspected 7p−6 = 8), but for p=3 the exhaustive search (multiplicities in {0,1,2}) produced a maximal zero-sum-free sequence of length 16, so η(C_3^3)=17, disproving the formula 7p−6 (which would give 15) already at p=3; computing p=5 remains undone because the search space explodes (≈124 multiplicity variables), so the immediate next step is to run a symmetry-reduced MILP/ILP (or orbit-variable) formulation and/or use a commercial solver (CPLEX/Gurobi) to get η(C_5^3) and test whether the broken formula is an isolated small-prime anomaly (e.g., η(C_p^3)=7p−6 for p≥5) or indicates a different linear/quadratic law; I’ll implement that MILP with GL(3,p)-orbit aggregation and run it next. Vibe check: (yellow) = working but unclear if productive.
+
+**Cost so far: $0.13** | Tokens: 46,063 in / 4,776 out
+
+### Round 3  (16:50)
+
+Turn 3 summary: We tried to compute the invariant η for the group C5^3 but the exact-search code that worked for smaller primes timed out—enumerating all forbidden zero-sum multisets up to length 5 and branching over element multiplicities is combinatorially explosive. From this failure we learned the exact-enumeration approach scales poorly: naive backtracking/DP in Python without strong symmetry reduction is infeasible for p=5, and the worker proposed a concrete mitigation (group the 124 nonzero vectors into 31 projective “directions” and search over direction-multiplicity profiles first, then refine within directions) which should reduce branching by about a factor of 4; the plan is to combine that with certified upper bounds from direction profiles and constructive lower bounds to pin down η(C5^3). However, the proposed symmetry reduction was not implemented this turn and no new numeric upper or lower bound was produced, and the evaluator flagged the effort as “spinning” and asked for a committed next proof step or a precise explanation of the block. Overall: we identified the bottleneck and a plausible reduction strategy but haven’t executed it or produced the required p=5 result yet — (yellow) = working but unclear if productive.
+
+**Cost so far: $0.21** | Tokens: 91,513 in / 7,216 out
+
+### Round 4  (16:51)
+
+Goal was to survey zero-sum invariants (Davenport and η constants) for finite abelian groups and to pin down an exact value for η(C5^3). This round produced a concrete, symmetry-reduced exact-search algorithm that translates the problem into choosing multiplicities on 31 projective directions and tracking attainable subset-sum states up to length 5, and the code/approach was debugged and tested on smaller p; however, the exact certification for p=5 ran into a hard practical bottleneck: even with direction-level branching and bitset DP, the search tree is too large to finish under the 30-second compute cap in this environment, so no certified numerical value was obtained. The worker identified exactly what would unblock the computation (an external MILP/CP-SAT solver or a longer runtime, or—more promisingly—a new structural pruning lemma that forces extremal sequences into a small normal form), and committed to proving such a lemma next so the finite check would fit the available time. In short: we made a meaningful methodological advance (a fully specified exact-search pipeline and a clear mathematical plan) but did not complete the target computation; next actions are either to secure more computational power or to prove the structural reduction that collapses the search. (yellow) = working but unclear if productive.
+
+**Cost so far: $0.27** | Tokens: 131,036 in / 9,389 out
+
+---
+
+**ABORTED by evaluator at turn 4.** Total cost: $0.27
+

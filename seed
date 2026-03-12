@@ -1,0 +1,64 @@
+# Research Seed: Open Problems in Zero-Sum Theory
+#
+# ## Phase 1: Literature Survey (Turns 1-3)
+#
+# Use web search to update your knowledge of the current state of zero-sum invariants over finite abelian groups. You are looking for:
+#
+# 1. **What is known:** Current best bounds for D(G), η(G), s(G), and related constants for various groups G. Focus especially on:
+#    - Davenport constant D(G) for groups beyond rank 2
+#       - Small Davenport constant d(G)
+#          - η(G) (Erdős-Ginzburg-Ziv constant / short zero-sum constant)
+#             - s(G) (Harborth constant / exact-length zero-sum constant)
+#                - Relations between these constants
+#                   - Groups where exact values are unknown
+#
+#                   2. **What is open:** Explicit conjectures or open questions stated in recent papers or surveys. Look for survey papers by Geroldinger, Grynkiewicz, Gao, Schmid, or others in the field.
+#
+#                   3. **What is tractable:** Problems where partial results exist, small cases are known, or the gap between upper and lower bounds is small.
+#
+#                   Search terms to try:
+#                   - "Davenport constant finite abelian groups open problems"
+#                   - "zero-sum theory survey 2024 2025"
+#                   - "eta constant Erdos Ginzburg Ziv recent results"
+#                   - "small Davenport constant bounds"
+#                   - "zero-sum invariants rank 3 groups"
+#
+#                   Spend NO MORE than 3 turns on literature survey. Take notes on what you find.
+#
+#                   ## Phase 2: Problem Selection (Turn 4)
+#
+#                   Based on your survey, select ONE specific problem to work on. Your selection criteria should be:
+#
+#                   - **Precise:** The problem has a concrete mathematical statement (not vague "improve bounds")
+#                   - **Feasible:** Either small cases can be computed, or a proof strategy is visible
+#                   - **Novel:** The result would be new (not already in the literature you found)
+#                   - **Interesting:** It connects to known results or resolves a stated question
+#
+#                   State your chosen problem precisely. Use the compute tool to verify any relevant small cases.
+#
+#                   ## Phase 3: Proof (Turns 5+)
+#
+#                   Attack the problem. Use the compute tool freely. Show all work.
+#
+#                   ## What You Already Know
+#
+#                   From our prior work, we have established:
+#
+#                   | Result | Status |
+#                   |--------|--------|
+#                   | η(C_p³) ≥ 7p − 6 | **Proved** (construction: nonzero {0,1}³ vectors, multiplicity p−1) |
+#                   | η(C_p³) ≤ 4p − 2 is FALSE | **Proved** (counterexample for p=3) |
+#                   | η(C_p³) = 7p − 6 (conjectured) | Lower bound proved, upper bound open |
+#                   | D(C_p³) = 3p − 2 | Known (Olson) |
+#                   | η(C_p²) = 3p − 2 | Known |
+#                   | η(C_p) = p | EGZ theorem |
+#
+#                   You may build on these results or explore entirely different directions.
+#
+#                   ## Rules
+#
+#                   - Use web search in Phase 1 to find current results. This is the ONE time searching is encouraged.
+#                   - Use the compute tool to test any conjectures before trying to prove them.
+#                   - If you formulate a conjecture and computation shows it's false, that's fine — revise and try again.
+#                   - Do not spend more than 2 turns on any approach that isn't producing new lemmas or computational evidence.
+#                   - When you have a result (theorem proved, conjecture with evidence, or definitive negative result), say [DONE].
